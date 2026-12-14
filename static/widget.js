@@ -39,13 +39,13 @@
 
   function readDates(text) {
     var opens = null, closes = null;
-    text.split(/\n|(?=(?:Abre|Abrió|Cierra|Cerró|Vence|Venció|Fecha de entrega|Fecha límite|Opens|Opened|Closes|Closed|Due)\s*:)/i).forEach(function (part) {
+    text.split(/\n|(?=(?:Abre|Abrió|Apertura|Fecha de apertura|Disponible desde|Desde|Cierra|Cerró|Cierre|Fecha de cierre|Disponible hasta|Hasta|Vence|Venció|Vencimiento|Fecha de entrega|Fecha límite|Opens|Opened|Closes|Closed|Due)\s*:)/i).forEach(function (part) {
       var label = /^\s*([^:]+):/.exec(part);
       if (!label) return;
       var d = parseDate(part);
       if (!d) return;
-      if (/abre|abri|open/i.test(label[1])) opens = d;
-      else if (/cierra|cerr|vence|venci|entrega|l[ií]mite|close|due/i.test(label[1])) closes = d;
+      if (/abr|apert|desde|open/i.test(label[1])) opens = d;
+      else if (/cierr|cerr|vence|venci|entrega|l[ií]mite|hasta|close|due/i.test(label[1])) closes = d;
     });
     return { opens: opens, closes: closes };
   }
