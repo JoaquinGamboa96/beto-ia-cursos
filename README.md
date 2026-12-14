@@ -107,3 +107,17 @@ En `curso.json` puedes agregar:
 - En el chat aparecen los botones **⏰ Pendientes** y **📂 Materiales**, y Beto responde a "¿qué me falta?" o "quiero descargar los materiales".
 - Sin login, Beto no sabe quién ya entregó: el recordatorio se basa en las fechas del curso.
 - Las fechas deben llevar zona horaria (`-05:00` para Ecuador). Los enlaces deben empezar con `https://`.
+
+## 10. Lector automático (un solo código para todos los cursos)
+
+```html
+<script src="https://beto-ia-cursos.onrender.com/static/widget.js" defer></script>
+```
+
+Sin `data-curso`, la burbuja lee la página de Moodle donde está pegada:
+
+- Nombre del curso, secciones, textos de etiquetas y nombres de actividades.
+- Actividades con fechas (Abre / Cierra / Vence) para los recordatorios. Si Moodle tiene finalización activada, no avisa de las ya completadas.
+- Archivos del curso (PDF con texto, Word .docx, PowerPoint .pptx, carpetas) usando la sesión del estudiante en Moodle, y documentos públicos de Google Drive/Docs/Slides. El texto se extrae en el servidor de Beto y se guarda en el navegador del estudiante por 3 días.
+
+No requiere carpetas en `knowledge/`. El modo con `data-curso` sigue funcionando para cursos con material cargado a mano.

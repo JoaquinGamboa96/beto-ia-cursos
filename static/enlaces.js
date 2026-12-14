@@ -29,6 +29,14 @@ async function load() {
     const r = await fetch('/api/courses', { cache: 'no-store' });
     const courses = await r.json();
     list.replaceChildren();
+    const generic = document.createElement('article');
+    generic.className = 'link-card';
+    const gt = document.createElement('h2');
+    gt.textContent = '⭐ Código único para cualquier curso (lector automático)';
+    const gp = document.createElement('p');
+    gp.textContent = 'Pégalo en una "Área de texto y medios" de cualquier curso (botón </> o Ver → Código fuente). Beto lee solo ese curso: secciones, actividades con fechas y archivos PDF, Word y PowerPoint. No hay que configurar nada.';
+    generic.append(gt, gp, copyRow('Burbuja automática "Pregúntale a Beto"', `<script src="${window.location.origin}/static/widget.js" defer></script>`));
+    list.appendChild(generic);
     if (!courses.length) { list.textContent = 'No hay cursos con documentos en la carpeta knowledge/.'; return; }
     courses.forEach((c) => {
       const url = `${window.location.origin}/c/${encodeURIComponent(c.slug)}`;

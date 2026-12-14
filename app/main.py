@@ -5,14 +5,17 @@ No hay que tocar el código para agregar cursos: basta crear la carpeta con sus 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import tempfile
 import re
 import time
 from collections import defaultdict, deque
 from datetime import date, datetime
 from pathlib import Path
 from threading import Lock
+from urllib.parse import parse_qs, urlparse
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,7 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 
-from app.retrieval import Passage, load_course, normalized_terms, retrieve
+from app.retrieval import SUPPORTED, Passage, document_parts, load_course, normalized_terms, retrieve, split_text
 
 BASE = Path(__file__).resolve().parent.parent
 CONTENT = Path(os.getenv('BETO_KNOWLEDGE_DIR', str(BASE / 'knowledge')))
@@ -122,7 +125,7 @@ COURSES, INDEX = discover_courses(CONTENT)
 app = FastAPI(title='BETO IA WEB', docs_url=None, redoc_url=None, openapi_url=None)
 app.mount('/static', StaticFiles(directory=str(STATIC)), name='static')
 # La burbuja (widget.js) corre dentro de Moodle y consulta los recordatorios del curso.
-app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['GET'], allow_headers=[])
+app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['GET', 'POST'], allow_headers=['Content-Type', 'X-Filename'])
 
 lock = Lock()
 requests_by_ip: dict[str, deque] = defaultdict(deque)
@@ -131,6 +134,18 @@ ai_usage = {'day': date.today().isoformat(), 'count': 0}
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=4, max_length=500)
+
+
+class PageSection(BaseModel):
+    title: str = Field(default='', max_length=200)
+    text: str = Field(default='', max_length=80000)
+
+
+class AskRequest(BaseModel):
+    """Pregunta del modo automático: el contenido viene de la página del curso donde está la burbuja."""
+    question: str = Field(min_length=4, max_length=500)
+    course: str = Field(default='Curso', max_length=200)
+    sections: list[PageSection] = Field(default_factory=list, max_length=250)
 
 
 @app.middleware('http')
@@ -149,7 +164,7 @@ async def security_headers(request: Request, call_next):
     path = request.url.path
     if path.startswith('/api/'):
         result.headers['Cache-Control'] = 'no-store'
-    elif path.startswith('/c/') or path == '/enlaces' or path.endswith(('.js', '.css', '.html')):
+    elif path.startswith('/c/') or path in ('/enlaces', '/auto') or path.endswith(('.js', '.css', '.html')):
         # Siempre revalidar: así los cambios publicados llegan sin borrar la caché.
         result.headers['Cache-Control'] = 'no-cache'
     return result
@@ -181,6 +196,12 @@ def links_page():
 def list_courses():
     return [{'slug': slug, 'name': c['name'],
              'documents': len(set(p.source for p in INDEX[slug]))} for slug, c in COURSES.items()]
+
+
+@app.get('/auto')
+def auto_page():
+    """Chat del modo automático: lee el curso de la página de Moodle que lo contiene."""
+    return FileResponse(STATIC / 'index.html')
 
 
 @app.get('/c/{course}')
@@ -301,3 +322,160 @@ async def chat(course: str, body: ChatRequest, request: Request):
     except Exception:
         return {'answer': answer_from_sources(passages, question), 'sources': sources, 'mode': 'demo'}
     return {'answer': answer, 'sources': sources, 'mode': MODE}
+
+
+def passages_from_page(body: AskRequest) -> list[Passage]:
+    items = []
+    for sec in body.sections:
+        title = re.sub(r'\s+', ' ', sec.title).strip() or 'Curso'
+        for ix, chunk in enumerate(split_text(sec.text), 1):
+            items.append(Passage('Página del curso', f'{title[:80]} · parte {ix}', chunk, 'auto'))
+            if len(items) >= 3000:
+                return items
+    return items
+
+
+@app.post('/api/ask')
+async def ask_page(body: AskRequest, request: Request):
+    enforce_rate_limit(client_ip(request))
+    question = re.sub(r'\s+', ' ', body.question).strip()
+    passages = retrieve(question, passages_from_page(body))
+    sources = [{'source': p.location.split(' · ')[0].removeprefix('Archivo: '),
+                'location': 'archivo del curso' if p.location.startswith('Archivo: ') else 'página del curso'}
+               for p in passages]
+    if not passages:
+        return {'answer': NO_INFO, 'sources': [], 'mode': MODE}
+    if MODE == 'demo' or not reserve_ai_call():
+        return {'answer': answer_from_sources(passages, question), 'sources': sources, 'mode': 'demo'}
+    try:
+        answer = await run_in_threadpool(ai_answer, question, passages, body.course[:120])
+    except Exception:
+        return {'answer': answer_from_sources(passages, question), 'sources': sources, 'mode': 'demo'}
+    return {'answer': answer, 'sources': sources, 'mode': MODE}
+
+
+# ---------- Lectura de recursos del curso (PDF, Word, PowerPoint, Google) ----------
+MAX_FILE = 12 * 1024 * 1024
+MAX_TEXT_PER_FILE = 80000
+extract_cache: dict[str, str] = {}
+extract_by_ip: dict[str, deque] = defaultdict(deque)
+MAGIC = {b'%PDF': '.pdf'}
+
+
+def guess_suffix(data: bytes, filename: str) -> str:
+    suffix = Path(filename.split('?')[0]).suffix.lower()
+    if suffix in SUPPORTED:
+        return suffix
+    if data[:4] in MAGIC:
+        return MAGIC[data[:4]]
+    if data[:2] == b'PK':  # Office moderno es un ZIP: se distingue por su contenido.
+        head = data[:4000]
+        if b'ppt/' in head:
+            return '.pptx'
+        if b'word/' in head:
+            return '.docx'
+    return ''
+
+
+def extract_text(data: bytes, filename: str) -> str:
+    digest = hashlib.sha256(data).hexdigest()
+    if digest in extract_cache:
+        return extract_cache[digest]
+    suffix = guess_suffix(data, filename)
+    if suffix not in ('.pdf', '.pptx', '.docx'):
+        try:
+            text = data.decode('utf-8') if suffix in ('.md', '.txt') else ''
+        except UnicodeDecodeError:
+            text = ''
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / f'archivo{suffix}'
+            path.write_bytes(data)
+            try:
+                text = '\n\n'.join(part if loc == 'documento' else f'[{loc}]\n{part}'
+                                     for loc, part in document_parts(path))
+            except Exception:
+                text = ''
+    text = text[:MAX_TEXT_PER_FILE]
+    with lock:
+        if len(extract_cache) > 500:
+            extract_cache.clear()
+        extract_cache[digest] = text
+    return text
+
+
+def enforce_extract_limit(ip: str):
+    now = time.monotonic()
+    with lock:
+        attempts = extract_by_ip[ip]
+        while attempts and attempts[0] < now - 60:
+            attempts.popleft()
+        if len(attempts) >= 80:
+            raise HTTPException(429, 'Demasiados archivos seguidos. Intenta en un minuto.')
+        attempts.append(now)
+
+
+@app.post('/api/extract')
+async def extract_upload(request: Request):
+    """Recibe un archivo del curso (enviado por la burbuja desde Moodle) y devuelve su texto."""
+    enforce_extract_limit(client_ip(request))
+    data = await request.body()
+    if not data or len(data) > MAX_FILE:
+        raise HTTPException(413, 'Archivo vacío o demasiado grande (máximo 12 MB).')
+    name = request.headers.get('x-filename', 'archivo')[:300]
+    text = await run_in_threadpool(extract_text, data, name)
+    return {'text': text, 'chars': len(text)}
+
+
+def google_download_url(url: str) -> str:
+    """Convierte enlaces públicos de Google Drive/Docs/Slides en su descarga directa."""
+    u = urlparse(url)
+    if u.scheme != 'https' or u.hostname not in ('docs.google.com', 'drive.google.com'):
+        return ''
+    m = re.match(r'^/(presentation|document)/d/([\w-]{10,})', u.path)
+    if m:
+        fmt = 'pptx' if m.group(1) == 'presentation' else 'docx'
+        return f'https://docs.google.com/{m.group(1)}/d/{m.group(2)}/export/{fmt}'
+    m = re.match(r'^/file/d/([\w-]{10,})', u.path)
+    file_id = m.group(1) if m else (parse_qs(u.query).get('id') or [''])[0]
+    if file_id and re.fullmatch(r'[\w-]{10,}', file_id):
+        return f'https://drive.google.com/uc?export=download&id={file_id}'
+    return ''
+
+
+class RemoteFile(BaseModel):
+    url: str = Field(max_length=600)
+
+
+@app.post('/api/extract-url')
+async def extract_remote(body: RemoteFile, request: Request):
+    """Lee documentos públicos de Google (el navegador no puede descargarlos por CORS)."""
+    enforce_extract_limit(client_ip(request))
+    target = google_download_url(body.url)
+    if not target:
+        raise HTTPException(400, 'Solo se leen enlaces públicos de Google Drive, Docs o Slides.')
+
+    def download() -> tuple[bytes, str]:
+        import httpx
+        with httpx.Client(timeout=25.0, follow_redirects=True, max_redirects=5) as client:
+            with client.stream('GET', target) as resp:
+                host = resp.url.host or ''
+                if resp.status_code != 200 or not (host.endswith('google.com') or host.endswith('googleusercontent.com')):
+                    return b'', ''
+                chunks, size = [], 0
+                for chunk in resp.iter_bytes():
+                    size += len(chunk)
+                    if size > MAX_FILE:
+                        return b'', ''
+                    chunks.append(chunk)
+                return b''.join(chunks), resp.headers.get('content-disposition', '')
+
+    try:
+        data, disposition = await run_in_threadpool(download)
+    except Exception:
+        data, disposition = b'', ''
+    if not data:
+        return {'text': '', 'chars': 0}
+    name = (re.search(r'filename="?([^";]+)', disposition) or [None, 'archivo'])[1]
+    text = await run_in_threadpool(extract_text, data, name)
+    return {'text': text, 'chars': len(text)}

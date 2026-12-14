@@ -1,18 +1,134 @@
-/* Burbuja flotante "Pregúntale a Beto" para pegar en cualquier página (por ejemplo una Etiqueta de Moodle).
- * Uso:
+/* Burbuja flotante "Pregúntale a Beto".
+ *
+ * Modo automático (recomendado, el MISMO código para todos los cursos):
+ *   <script src="https://TU-SITIO/static/widget.js" defer></script>
+ *   Beto lee la página del curso donde está pegado: secciones, textos, actividades con fechas
+ *   y archivos. No hay que configurar nada por curso.
+ *
+ * Modo carpeta (material cargado en knowledge/<curso>):
  *   <script src="https://TU-SITIO/static/widget.js" data-curso="nombre-de-la-carpeta" defer></script>
- * Sin login: abre el chat del curso en un panel en la esquina inferior derecha.
  */
 (function () {
   'use strict';
-  var script = document.currentScript || document.querySelector('script[data-curso][src*="widget.js"]');
+  var script = document.currentScript || document.querySelector('script[src*="widget.js"]');
   if (!script || window.__betoWidget) return;
   window.__betoWidget = true;
-  var curso = (script.getAttribute('data-curso') || '').trim();
-  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(curso)) return;
   var origin = new URL(script.src, window.location.href).origin;
+  var curso = (script.getAttribute('data-curso') || '').trim();
+  var auto = !curso || curso === 'auto';
+  if (!auto && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(curso)) return;
   var texto = script.getAttribute('data-texto') || 'Pregúntale a Beto';
 
+  /* ---------- Lectura automática de la página de Moodle ---------- */
+  var MONTHS = { enero: 0, febrero: 1, marzo: 2, abril: 3, mayo: 4, junio: 5, julio: 6, agosto: 7, septiembre: 8, setiembre: 8,
+    octubre: 9, noviembre: 10, diciembre: 11, january: 0, february: 1, march: 2, april: 3, may: 4, june: 5, july: 6,
+    august: 7, september: 8, october: 9, november: 10, december: 11 };
+
+  function clean(t) { return String(t || '').replace(/[ \t ]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim(); }
+
+  function parseDate(t) {
+    // "martes, 15 de diciembre de 2026, 00:00"  |  "Tuesday, 15 December 2026, 12:00 AM"
+    var m = /(\d{1,2})\s+(?:de\s+)?([a-záéíóú]+)\s+(?:de\s+)?(\d{4})(?:,?\s+(\d{1,2}):(\d{2})\s*([ap]\.?\s?m\.?)?)?/i.exec(t);
+    if (!m) return null;
+    var month = MONTHS[m[2].toLowerCase()];
+    if (month === undefined) return null;
+    var h = m[4] ? parseInt(m[4], 10) : 23, min = m[5] ? parseInt(m[5], 10) : 59;
+    if (m[6]) { var pm = /p/i.test(m[6]); if (pm && h < 12) h += 12; if (!pm && h === 12) h = 0; }
+    return new Date(parseInt(m[3], 10), month, parseInt(m[1], 10), h, min);
+  }
+
+  function readDates(text) {
+    var opens = null, closes = null;
+    text.split(/\n|(?=(?:Abre|Abrió|Cierra|Cerró|Vence|Venció|Fecha de entrega|Fecha límite|Opens|Opened|Closes|Closed|Due)\s*:)/i).forEach(function (part) {
+      var label = /^\s*([^:]+):/.exec(part);
+      if (!label) return;
+      var d = parseDate(part);
+      if (!d) return;
+      if (/abre|abri|open/i.test(label[1])) opens = d;
+      else if (/cierra|cerr|vence|venci|entrega|l[ií]mite|close|due/i.test(label[1])) closes = d;
+    });
+    return { opens: opens, closes: closes };
+  }
+
+  function activityName(li) {
+    var n = li.querySelector('.instancename, .activityname, .activitytitle');
+    if (!n) return '';
+    var copy = n.cloneNode(true);
+    copy.querySelectorAll('.accesshide, .sr-only, .visually-hidden').forEach(function (x) { x.remove(); });
+    return clean(copy.textContent).split('\n')[0];
+  }
+
+  function isDone(li) {
+    var id = (li.id || '').replace('module-', '');
+    var idx = id && document.querySelector('[data-for="cm"][data-id="' + id + '"] [data-for="cm_completion"]');
+    if (idx && idx.getAttribute('data-value') && idx.getAttribute('data-value') !== '0') return true;
+    var info = li.querySelector('[data-region="completionrequirements"], [data-region="completion-info"], .completion-info, .automatic-completion-conditions');
+    if (!info) return false;
+    var badges = info.querySelectorAll('.badge, [role="listitem"], button');
+    if (!badges.length) return /\b(hecho|done|completad|finalizad)/i.test(info.textContent) && !/por hacer|to do/i.test(info.textContent);
+    return Array.prototype.every.call(badges, function (b) { return /hecho|done|completad|finalizad/i.test(b.textContent) && !/por hacer|to do|sin hacer/i.test(b.textContent); });
+  }
+
+  function fileType(href, label) {
+    var s = (href + ' ' + label).toLowerCase();
+    if (/export\/pptx|\.pptx?\b/.test(s)) return 'PPTX';
+    if (/export\/pdf|\.pdf\b|\bpdf\b/.test(s)) return 'PDF';
+    if (/\.docx?\b/.test(s)) return 'DOCX';
+    if (/\.xlsx?\b/.test(s)) return 'XLSX';
+    if (/drive\.google|docs\.google/.test(s)) return 'DRIVE';
+    if (/\.(mp4|mov|avi)\b|youtube|youtu\.be|vimeo/.test(s)) return 'VIDEO';
+    return 'ARCHIVO';
+  }
+
+  function readCourse() {
+    var root = document.querySelector('#region-main .course-content') || document.querySelector('#region-main') || document.body;
+    var titleEl = document.querySelector('.page-header-headings h1, #page-header h1, h1');
+    var course = clean(titleEl ? titleEl.textContent : document.title) || document.title;
+    var sections = [], activities = [], materials = [], seen = {};
+
+    function addMaterial(title, href, group) {
+      if (!href || seen[href] || !(/^https:\/\//.test(href) || sameSite(href))) return;
+      if (!/pluginfile\.php|mod\/(resource|folder)\/|export\/(pdf|pptx)|drive\.google|docs\.google/.test(href)) return;
+      seen[href] = 1;
+      var name = clean(title) || decodeURIComponent(href.split('?')[0].split('/').pop() || 'Archivo');
+      materials.push({ title: name.slice(0, 160), group: (group || 'Materiales').slice(0, 80), type: fileType(href, name), link: href });
+    }
+
+    var secEls = root.querySelectorAll('li.section, .course-section');
+    if (!secEls.length) secEls = [root];
+    Array.prototype.forEach.call(secEls, function (sec) {
+      var nameEl = sec.querySelector('.sectionname, .course-section-header h3, h3');
+      var secName = clean(nameEl ? nameEl.textContent : '') || course;
+      var parts = [];
+      var summary = sec.querySelector('.summarytext, .summary');
+      if (summary) parts.push(clean(summary.innerText || summary.textContent));
+      sec.querySelectorAll('li.activity').forEach(function (li) {
+        var type = ((/modtype_(\w+)/.exec(li.className) || [])[1] || '');
+        var name = activityName(li);
+        var link = li.querySelector('a.aalink, .activityname a, .activity-instance a');
+        var datesEl = li.querySelector('[data-region="activity-dates"], .activity-dates');
+        var body = li.querySelector('.activity-altcontent, .contentwithoutlink, .description, .no-overflow');
+        var line = name ? '• ' + name : '';
+        if (datesEl) line += (line ? ' — ' : '') + clean(datesEl.innerText || datesEl.textContent).replace(/\n/g, ' ');
+        if (line) parts.push(line);
+        if (body) parts.push(clean(body.innerText || body.textContent));
+        if (datesEl && name) {
+          var d = readDates(datesEl.innerText || datesEl.textContent);
+          if (d.closes) activities.push({ name: name.slice(0, 120), opens: d.opens ? d.opens.toISOString() : null,
+            closes: d.closes.toISOString(), link: link ? link.href : '', done: isDone(li) });
+        }
+        if (link && /^(resource|folder)$/.test(type)) addMaterial(name, link.href, secName);
+        li.querySelectorAll('a[href]').forEach(function (a) { addMaterial(a.textContent, a.href, secName); });
+      });
+      if (!sec.querySelector('li.activity')) parts.push(clean(sec.innerText || sec.textContent));
+      var text = parts.filter(Boolean).join('\n\n');
+      if (text) sections.push({ title: secName.slice(0, 200), text: text.slice(0, 20000) });
+    });
+    return { course: course.slice(0, 200), url: window.location.href, sections: sections.slice(0, 150),
+      activities: activities.slice(0, 40), materials: materials.slice(0, 120) };
+  }
+
+  /* ---------- Interfaz: botón, panel y aviso ---------- */
   var css = '' +
     '#beto-w-btn{position:fixed;right:22px;bottom:22px;z-index:2147483000;display:flex;align-items:center;gap:10px;' +
     'padding:7px 18px 7px 7px;border:0;border-radius:999px;background:#fff;color:#0b2540;cursor:pointer;' +
@@ -20,12 +136,6 @@
     'transition:transform .15s ease,box-shadow .15s ease}' +
     '#beto-w-btn:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(11,36,65,.28)}' +
     '#beto-w-btn img{width:38px;height:38px;border-radius:50%;display:block}' +
-    '#beto-w-panel{position:fixed;right:22px;bottom:84px;z-index:2147483000;width:400px;height:600px;' +
-    'max-width:calc(100vw - 24px);max-height:calc(100vh - 110px);border-radius:18px;overflow:hidden;background:#fff;' +
-    'box-shadow:0 18px 60px rgba(11,36,65,.30);opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;' +
-    'transition:opacity .18s ease,transform .18s ease}' +
-    '#beto-w-panel.beto-open{opacity:1;transform:none;pointer-events:auto}' +
-    '#beto-w-panel iframe{width:100%;height:100%;border:0;display:block}' +
     '#beto-w-badge{position:absolute;top:-4px;left:30px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;' +
     'background:#e0482f;color:#fff;font:700 11px/20px system-ui,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}' +
     '#beto-w-tip{position:fixed;right:22px;bottom:86px;z-index:2147483000;max-width:300px;padding:12px 34px 12px 14px;' +
@@ -33,6 +143,12 @@
     'font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;cursor:pointer}' +
     '#beto-w-tip b{display:block;color:#0b2540;margin-bottom:3px}' +
     '#beto-w-tip button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:16px;color:#8a6a3a;cursor:pointer}' +
+    '#beto-w-panel{position:fixed;right:22px;bottom:84px;z-index:2147483000;width:400px;height:600px;' +
+    'max-width:calc(100vw - 24px);max-height:calc(100vh - 110px);border-radius:18px;overflow:hidden;background:#fff;' +
+    'box-shadow:0 18px 60px rgba(11,36,65,.30);opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;' +
+    'transition:opacity .18s ease,transform .18s ease}' +
+    '#beto-w-panel.beto-open{opacity:1;transform:none;pointer-events:auto}' +
+    '#beto-w-panel iframe{width:100%;height:100%;border:0;display:block}' +
     '@media(max-width:520px){#beto-w-panel{right:12px;left:12px;width:auto;bottom:78px}#beto-w-btn{right:12px;bottom:14px}}';
   var style = document.createElement('style');
   style.textContent = css;
@@ -42,7 +158,6 @@
   panel.id = 'beto-w-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'Chat con Beto');
-
   var btn = document.createElement('button');
   btn.id = 'beto-w-btn';
   btn.type = 'button';
@@ -55,15 +170,121 @@
   btn.appendChild(img);
   btn.appendChild(label);
 
-  var loaded = false;
+  var context = null;
+  var frame = null;
+  function sendContext() {
+    if (frame && frame.contentWindow && context) frame.contentWindow.postMessage({ type: 'beto-contexto', data: context }, origin);
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin === origin && frame && e.source === frame.contentWindow && e.data && e.data.type === 'beto-listo') { sendContext(); if (lastProgress) post(lastProgress); }
+  });
+
+  /* ---------- Lectura de los recursos (archivos) del curso ---------- */
+  var resourcesStarted = false;
+  var lastProgress = null;
+  function post(msg) {
+    if (msg.type === 'beto-progreso') lastProgress = msg;
+    if (frame && frame.contentWindow) frame.contentWindow.postMessage(msg, origin);
+  }
+
+  function cacheGet(link) {
+    try {
+      var c = JSON.parse(localStorage.getItem('betoDoc:' + link) || 'null');
+      return c && Date.now() - c.t < 3 * 86400000 ? c.text : null;
+    } catch (e) { return null; }
+  }
+  function cachePut(link, text) {
+    try { localStorage.setItem('betoDoc:' + link, JSON.stringify({ t: Date.now(), text: text })); } catch (e) { /* sin espacio */ }
+  }
+
+  function sameSite(href) { try { return new URL(href).origin === window.location.origin; } catch (e) { return false; } }
+
+  function fileNameFrom(resp, href) {
+    var cd = resp.headers.get('content-disposition') || '';
+    var m = /filename\*?=(?:UTF-8'')?"?([^";]+)/i.exec(cd);
+    var name = m ? m[1] : href.split('?')[0].split('/').pop();
+    try { return decodeURIComponent(name); } catch (e) { return name; }
+  }
+
+  function readOne(item) {
+    var cached = cacheGet(item.link);
+    if (cached !== null) return Promise.resolve(cached);
+    if (/drive\.google|docs\.google/.test(item.link)) {
+      return fetch(origin + '/api/extract-url', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: item.link }) })
+        .then(function (r) { return r.ok ? r.json() : { text: '' }; })
+        .then(function (d) { cachePut(item.link, d.text || ''); return d.text || ''; });
+    }
+    if (!sameSite(item.link)) return Promise.resolve('');
+    var url = item.link;
+    if (/mod\/resource\/view\.php/.test(url) && !/redirect=1/.test(url)) url += '&redirect=1';
+    return fetch(url, { credentials: 'include' }).then(function (resp) {
+      var type = resp.headers.get('content-type') || '';
+      if (!resp.ok) return '';
+      if (/text\/html/.test(type)) {
+        // Carpeta o página de Moodle: se buscan sus archivos y se agregan a la lista.
+        return resp.text().then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          doc.querySelectorAll('#region-main a[href*="pluginfile.php"]').forEach(function (a) {
+            var href = new URL(a.getAttribute('href'), url).href;
+            queue.push({ title: (a.textContent || '').trim() || href.split('/').pop(), link: href, type: 'ARCHIVO', group: item.title });
+          });
+          var main = doc.querySelector('#region-main [role="main"], #region-main');
+          return main && /mod\/page\//.test(url) ? (main.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80000) : '';
+        });
+      }
+      var len = parseInt(resp.headers.get('content-length') || '0', 10);
+      if (len > 12 * 1024 * 1024) return '';
+      var name = fileNameFrom(resp, resp.url || url);
+      if (!/\.(pdf|pptx|docx|txt|md)$/i.test(name) && !/pdf|presentation|wordprocessing|text\/plain/.test(type)) return '';
+      return resp.blob().then(function (blob) {
+        if (blob.size > 12 * 1024 * 1024) return '';
+        return fetch(origin + '/api/extract', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(name) }, body: blob })
+          .then(function (r) { return r.ok ? r.json() : { text: '' }; })
+          .then(function (d) { cachePut(item.link, d.text || ''); return d.text || ''; });
+      });
+    }).catch(function () { return ''; });
+  }
+
+  var queue = [];
+  function readResources() {
+    if (resourcesStarted || !context) return;
+    resourcesStarted = true;
+    queue = (context.materials || []).filter(function (m) { return m.type !== 'VIDEO'; }).slice(0, 40);
+    var done = 0, read = 0, index = 0, running = 0, seenLinks = {};
+    function update() { post({ type: 'beto-progreso', done: done, total: queue.length, read: read }); }
+    update();
+    function next() {
+      while (running < 3 && index < queue.length && index < 60) {
+        var item = queue[index++];
+        if (seenLinks[item.link]) { done++; continue; }
+        seenLinks[item.link] = 1;
+        running++;
+        readOne(item).then(function (it) {
+          return function (text) {
+            running--; done++;
+            if (text && text.length > 40) {
+              read++;
+              context.sections.push({ title: ('Archivo: ' + it.title).slice(0, 200), text: text.slice(0, 80000) });
+              sendContext();
+            }
+            update();
+            if (done >= queue.length || index >= 60) { if (!running) post({ type: 'beto-progreso', done: done, total: done, read: read, end: true }); }
+            next();
+          };
+        }(item));
+      }
+      if (!running && index >= queue.length) post({ type: 'beto-progreso', done: done, total: done, read: read, end: true });
+    }
+    next();
+  }
+
   btn.addEventListener('click', function () {
-    if (!loaded) {
-      var frame = document.createElement('iframe');
-      frame.src = origin + '/c/' + encodeURIComponent(curso) + '?vista=compacta';
+    if (auto) readResources();
+    if (!frame) {
+      frame = document.createElement('iframe');
+      frame.src = auto ? origin + '/auto?vista=compacta' : origin + '/c/' + encodeURIComponent(curso) + '?vista=compacta';
       frame.title = 'Beto - asistente del curso';
-      frame.setAttribute('allow', 'clipboard-write');
       panel.appendChild(frame);
-      loaded = true;
     }
     var open = panel.classList.toggle('beto-open');
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -74,17 +295,17 @@
   });
 
   function fmt(iso) {
-    return new Date(iso).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleString('es-EC', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
-  function showReminders(info) {
+  function showReminders(acts) {
     var now = Date.now();
-    var list = (info.activities || []).filter(function (a) { return new Date(a.closes) > now; });
+    var list = (acts || []).filter(function (a) { return !a.done && new Date(a.closes) > now; });
     if (!list.length) return;
     var badge = document.createElement('span');
     badge.id = 'beto-w-badge';
     badge.textContent = String(list.length);
     btn.appendChild(badge);
-    var key = 'betoTip:' + curso + ':' + new Date().toDateString();
+    var key = 'betoTip:' + (auto ? location.pathname + location.search : curso) + ':' + new Date().toDateString();
     try { if (sessionStorage.getItem(key)) return; } catch (e) { /* sin almacenamiento */ }
     var first = list[0];
     var tip = document.createElement('div');
@@ -110,11 +331,23 @@
     tip.append(title, text, close);
     document.body.appendChild(tip);
   }
-  fetch(origin + '/api/course/' + encodeURIComponent(curso), { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (info) { if (info) showReminders(info); })
-    .catch(function () { /* servidor dormido o sin conexión: la burbuja funciona igual */ });
 
-  function mount() { document.body.appendChild(panel); document.body.appendChild(btn); }
-  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+  function start() {
+    document.body.appendChild(panel);
+    document.body.appendChild(btn);
+    if (auto) {
+      // Espera un momento a que Moodle termine de dibujar el curso.
+      setTimeout(function () {
+        try { context = readCourse(); } catch (e) { context = { course: document.title, sections: [], activities: [], materials: [] }; }
+        showReminders(context.activities);
+        sendContext();
+      }, 800);
+    } else {
+      fetch(origin + '/api/course/' + encodeURIComponent(curso), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (info) { if (info) showReminders(info.activities); })
+        .catch(function () { /* servidor dormido: la burbuja funciona igual */ });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

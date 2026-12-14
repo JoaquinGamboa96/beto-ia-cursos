@@ -95,3 +95,6 @@ body.compact .chat { height:100vh; }
 .tag.pdf { background:#fde5e2; color:#b3261e; }
 .tag.pptx, .tag.ppt { background:#ffe9d6; color:#b44d00; }
 body.compact .top-actions .reset { padding:7px 8px; }
+.read-status { font-size:11px; color:#25556b; background:#eef6f9; border-radius:8px; padding:6px 10px; margin-bottom:8px; }
+.bubble.overview { background:#f1f6fa; }
+.card .item.overview, .overview .item { border-left-color:#146481; }

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>BETO IA | Asistente del curso</title>
-  <link rel="stylesheet" href="/static/style.css?v=4" />
-  <script src="/static/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=5" />
+  <script src="/static/app.js?v=5" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -50,6 +50,7 @@
         </div>
         <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
         <div class="chat-bottom">
+          <div class="read-status" id="readStatus" hidden></div>
           <div class="suggestions" id="suggestions" aria-label="Consultas sugeridas"></div>
           <form id="chatForm" class="form">
             <label for="messageInput" class="sr-only">Escribe tu pregunta</label>

@@ -1,6 +1,9 @@
 'use strict';
 // El curso sale del enlace: /c/<curso>. No hay login, PIN ni código.
 const course = decodeURIComponent(window.location.pathname.replace(/\/+$/, '').split('/').pop());
+// Modo automático: la burbuja envía el contenido de la página de Moodle donde está pegada.
+const AUTO = window.location.pathname.replace(/\/+$/, '') === '/auto';
+let pageContext = null;
 const params = new URLSearchParams(window.location.search);
 if (params.get('vista') === 'compacta') document.body.classList.add('compact');
 const el = (id) => document.getElementById(id);
@@ -9,7 +12,7 @@ let courseName = '';
 let activities = [];
 let materials = [];
 const TZ = 'America/Guayaquil';
-const fmt = (iso) => new Date(iso).toLocaleString('es-EC', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmt = (iso) => new Date(iso).toLocaleString('es-EC', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 function timeLeft(iso) {
   const ms = new Date(iso) - Date.now();
@@ -101,7 +104,8 @@ function showMaterials() {
   richMessage('📂 Materiales del curso para descargar', rows, 'files');
 }
 
-const WANTS_FILES = /descarg|material|\bpdf\b|\bppt|presentaci|diapositiva/i;
+const WANTS_OVERVIEW = /^(resumen|res[uú]meme)|de qu[eé] (trata|va)|qu[eé] (temas|secciones|unidades) (tiene|hay)|contenido del curso|estructura del curso/i;
+const WANTS_FILES = /descarg|\bbajar\b|(los|ver|mis) (materiales|archivos|recursos)|(materiales|archivos|recursos) del curso/i;
 const WANTS_TODO = /pendiente|recordatorio|me falta|faltan|falta|por entregar|fecha.*(cierre|entrega|limite)|cuando (cierra|vence)|actividades/i;
 
 function addMessage(body, role, sources = []) {
@@ -141,22 +145,76 @@ function showSuggestions(list) {
   box.hidden = list.length === 0;
 }
 
+function applyCourse(data) {
+  courseName = data.name;
+  document.title = `Beto · ${data.name}`;
+  el('courseName').textContent = data.name;
+  el('chatSubtitle').textContent = data.name;
+  el('modeLabel').textContent = data.mode === 'ai' ? 'IA activada' : 'Modo material del curso';
+  el('disclaimer').textContent = data.notice;
+  activities = data.activities || [];
+  materials = data.materials || [];
+  el('materialsButton').hidden = !materials.length;
+  el('todoButton').hidden = !activities.length;
+  showSuggestions(data.suggestions || []);
+}
+
+function startAuto() {
+  let greeted = false;
+  el('modeLabel').textContent = 'Leyendo el curso…';
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data) return;
+    if (e.data.type === 'beto-contexto') {
+      const ctx = e.data.data || {};
+      pageContext = { course: String(ctx.course || 'Curso').slice(0, 200), sections: Array.isArray(ctx.sections) ? ctx.sections : [] };
+      const acts = (ctx.activities || []).filter((a) => !a.done);
+      applyCourse({
+        name: pageContext.course, mode: 'demo', activities: acts, materials: ctx.materials || [],
+        notice: 'Beto lee el contenido y los archivos de este curso. Ante dudas, consulta a tu docente.',
+        suggestions: ['Resumen del curso', '¿Qué actividades me faltan?', 'Quiero descargar los materiales'],
+      });
+      if (!greeted) { greeted = true; greet(); showActivities(true); }
+    } else if (e.data.type === 'beto-progreso') {
+      const p = e.data;
+      el('readStatus').hidden = false;
+      el('readStatus').textContent = p.end
+        ? `📚 Leí ${p.read} archivo${p.read === 1 ? '' : 's'} del curso.`
+        : `📚 Leyendo los archivos del curso… ${p.done} de ${p.total}`;
+    }
+  });
+  window.parent.postMessage({ type: 'beto-listo' }, '*');
+  setTimeout(() => {
+    if (!pageContext) {
+      el('modeLabel').textContent = 'Sin curso';
+      addMessage('Para usar este modo, pega la burbuja de Beto en la página de un curso de Moodle.', 'assistant');
+    }
+  }, 4000);
+}
+
+function showOverview() {
+  const secs = (pageContext && pageContext.sections || []).filter((s) => !/^Archivo: /.test(s.title));
+  if (!secs.length) { addMessage('Todavía no pude leer el contenido del curso.', 'assistant'); return; }
+  const rows = secs.map((s) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const b = document.createElement('b');
+    b.textContent = s.title;
+    const small = document.createElement('small');
+    const first = s.text.split('\n').map((x) => x.replace(/^•\s*/, '').trim()).filter((x) => x.length > 3).slice(0, 4).join(' · ');
+    small.textContent = first.slice(0, 220) + (first.length > 220 ? '…' : '');
+    row.append(b, small);
+    return row;
+  });
+  richMessage(`📘 ${courseName}: ${secs.length} sección${secs.length === 1 ? '' : 'es'}`, rows, 'overview');
+}
+
 async function loadCourse() {
+  if (AUTO) { startAuto(); return; }
   try {
     const r = await fetch(`/api/course/${encodeURIComponent(course)}`, { cache: 'no-store' });
     if (!r.ok) throw new Error('Este curso no está disponible. Revisa el enlace.');
     const data = await r.json();
-    courseName = data.name;
-    document.title = `Beto · ${data.name}`;
-    el('courseName').textContent = data.name;
-    el('chatSubtitle').textContent = data.name;
-    el('modeLabel').textContent = data.mode === 'ai' ? 'IA activada' : 'Modo material del curso';
-    el('disclaimer').textContent = data.notice;
-    activities = data.activities || [];
-    materials = data.materials || [];
-    el('materialsButton').hidden = !materials.length;
-    el('todoButton').hidden = !activities.length;
-    showSuggestions(data.suggestions || []);
+    applyCourse(data);
     greet();
     showActivities(true);
   } catch (e) {
@@ -169,6 +227,12 @@ async function loadCourse() {
 
 async function ask(question) {
   if (busy || !question || question.length < 4) return;
+  if (AUTO && WANTS_OVERVIEW.test(question)) {
+    el('messageInput').value = '';
+    addMessage(question, 'user');
+    showOverview();
+    return;
+  }
   if (WANTS_FILES.test(question) && materials.length) {
     el('messageInput').value = '';
     addMessage(question, 'user');
@@ -187,10 +251,15 @@ async function ask(question) {
   addMessage(question, 'user');
   const pending = addMessage('Buscando en el material del curso…', 'assistant');
   try {
-    const r = await fetch(`/api/chat/${encodeURIComponent(course)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question })
-    });
+    const r = AUTO
+      ? await fetch('/api/ask', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, course: pageContext ? pageContext.course : 'Curso', sections: pageContext ? pageContext.sections : [] })
+      })
+      : await fetch(`/api/chat/${encodeURIComponent(course)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
     const data = await r.json();
     if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'No se pudo procesar la consulta.');
     pending.remove();

@@ -136,3 +136,39 @@ def test_course_api_allows_widget_cors():
     r = client.get('/api/course/python-demo', headers={'Origin': 'https://capacitaciondocente.unemi.edu.ec'})
     assert r.headers.get('access-control-allow-origin') == '*'
     assert r.json()['activities'] == []
+
+
+def test_auto_mode_answers_from_page_sections():
+    body = {'question': '¿Cuándo es la tutoría?', 'course': 'Estrategias TIC',
+            'sections': [{'title': 'Unidad 1', 'text': 'Recuerda: la tutoría es los jueves a las 18:00.'},
+                         {'title': 'Archivo: rubrica.docx', 'text': 'La rúbrica asigna 40 puntos a la presentación oral.'}]}
+    r = client.post('/api/ask', json=body, headers={'x-forwarded-for': '10.1.0.1'})
+    assert r.status_code == 200
+    assert 'jueves' in r.json()['answer']
+    assert r.json()['sources'][0] == {'source': 'Unidad 1', 'location': 'página del curso'}
+    body['question'] = '¿Cuántos puntos tiene la presentación oral?'
+    r = client.post('/api/ask', json=body, headers={'x-forwarded-for': '10.1.0.1'})
+    assert r.json()['sources'][0] == {'source': 'rubrica.docx', 'location': 'archivo del curso'}
+    assert client.get('/auto').status_code == 200
+
+
+def test_extract_docx_upload(tmp_path):
+    from docx import Document
+    word = Document()
+    word.add_paragraph('El aula invertida traslada la teoría fuera de clase.')
+    path = tmp_path / 'clase.docx'
+    word.save(str(path))
+    r = client.post('/api/extract', content=path.read_bytes(),
+                    headers={'X-Filename': 'clase%20sin%20extension', 'x-forwarded-for': '10.1.0.2'})
+    assert r.status_code == 200
+    assert 'aula invertida' in r.json()['text']
+
+
+def test_google_links_are_converted_only_for_google():
+    from app.main import google_download_url
+    assert google_download_url('https://docs.google.com/presentation/d/1eeoUSmHYd5Ldschut1C0DrYJZlM0xz-h/edit?usp=sharing') \
+        == 'https://docs.google.com/presentation/d/1eeoUSmHYd5Ldschut1C0DrYJZlM0xz-h/export/pptx'
+    assert google_download_url('https://drive.google.com/file/d/1E_-Laq2_2HhStZPArOAM0slTkwfYikwb/view') \
+        == 'https://drive.google.com/uc?export=download&id=1E_-Laq2_2HhStZPArOAM0slTkwfYikwb'
+    assert google_download_url('https://evil.test/file/d/1E_-Laq2_2HhStZPArOAM0slTkwfYikwb') == ''
+    assert google_download_url('http://drive.google.com/file/d/1E_-Laq2_2HhStZPArOAM0slTkwfYikwb') == ''
