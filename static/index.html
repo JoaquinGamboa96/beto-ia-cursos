@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <title>BETO IA | Asistente del curso</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">B<span>·</span></div>
+        <div><strong>BETO <em>IA</em></strong><span>Asistente académico del curso</span></div>
+      </div>
+      <div class="status"><span class="status-dot"></span><span id="modeLabel">Cargando…</span></div>
+    </header>
+
+    <section class="workspace" aria-label="Chat del curso">
+      <aside class="sidebar">
+        <span class="eyebrow">CENTRO DE APRENDIZAJE</span>
+        <h1>Aprende con apoyo, <span>pregunta con confianza.</span></h1>
+        <p>Beto responde a partir del material del curso y te muestra las fuentes consultadas. No necesitas iniciar sesión.</p>
+        <div class="course-card">
+          <div class="course-icon" aria-hidden="true">▣</div>
+          <div><small>CURSO</small><strong id="courseName">Cargando curso…</strong></div>
+        </div>
+        <div class="guide">
+          <h2>Qué puedes preguntar</h2>
+          <ul>
+            <li>Conceptos de las unidades</li>
+            <li>Explicaciones de las guías</li>
+            <li>Actividades documentadas</li>
+          </ul>
+        </div>
+        <div class="disclaimer" id="disclaimer">Información basada en documentos. Consulta siempre la guía oficial del docente.</div>
+      </aside>
+
+      <section class="chat" aria-label="Conversación con Beto">
+        <div class="chat-top">
+          <div class="avatar">B</div>
+          <div><strong>Beto</strong><small id="chatSubtitle">Tu acompañante de aprendizaje</small></div>
+          <button id="resetButton" type="button" class="reset">Reiniciar chat</button>
+        </div>
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+        <div class="chat-bottom">
+          <div class="suggestions" id="suggestions" aria-label="Consultas sugeridas"></div>
+          <form id="chatForm" class="form">
+            <label for="messageInput" class="sr-only">Escribe tu pregunta</label>
+            <input type="text" id="messageInput" maxlength="500" minlength="4" autocomplete="off" placeholder="Pregunta sobre tu curso…" required />
+            <button id="sendButton" type="submit">Enviar <span aria-hidden="true">➜</span></button>
+          </form>
+          <div class="footline"><span>Respuestas limitadas al material del curso</span><span>BETO · Asistente educativo</span></div>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

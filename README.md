@@ -1,0 +1,80 @@
+# BETO IA — versión sin login, un enlace por curso
+
+Beto es un asistente que responde **solo con el material del curso**. Esta versión:
+
+- **No pide cédula, PIN ni código.** El estudiante abre el enlace y pregunta.
+- **No es un plugin.** Es una página web; en el aula solo se pega un enlace.
+- **Cada carpeta de `knowledge/` es un curso.** El enlace es `https://TU-DOMINIO/c/<carpeta>`.
+- **Página `/enlaces`** para el docente: lista los cursos con su enlace y el código iframe listos para copiar.
+
+## 1. Agregar un curso (sin tocar código)
+
+```
+knowledge/
+  python-demo/            ← enlace: /c/python-demo
+    guia-demostracion.md
+    curso.json            ← opcional
+  matematica-basica/      ← enlace: /c/matematica-basica
+    unidad1.pdf
+    clase2.pptx
+```
+
+- Nombre de carpeta: minúsculas, números y guiones (sin espacios ni tildes).
+- Formatos: PDF con texto seleccionable, `.docx`, `.pptx`, `.md`, `.txt` (hasta 30 archivos de 12 MB por curso).
+- Una carpeta sin documentos legibles no se publica.
+- `curso.json` (opcional) define el nombre que ve el estudiante, hasta 4 preguntas sugeridas y un aviso:
+
+```json
+{
+  "nombre": "Matemática básica — Paralelo A",
+  "sugerencias": ["¿Qué es una fracción?", "¿Qué se evalúa en la unidad 1?"],
+  "aviso": "Beto responde solo con el material de este curso."
+}
+```
+
+Después de agregar o cambiar documentos hay que volver a publicar (en Render basta con subir el cambio a GitHub).
+
+## 2. Probar en tu computadora (Windows)
+
+1. Instala Python 3.11+ desde https://www.python.org/downloads/
+2. Doble clic en `start-local.bat`.
+3. Abre http://127.0.0.1:8000/enlaces y prueba el curso.
+
+## 3. Publicar en internet (GitHub + Render)
+
+1. Sube esta carpeta a un repositorio de GitHub (privado si contiene material real).
+2. En https://dashboard.render.com elige **New → Blueprint** y selecciona el repositorio; Render lee `render.yaml`.
+3. Al terminar te da una dirección tipo `https://beto-ia-cursos.onrender.com`.
+4. Abre `https://beto-ia-cursos.onrender.com/enlaces` para copiar el enlace de cada curso.
+
+El plan gratuito de Render se “duerme” por inactividad: la primera pregunta después de un rato puede tardar ~1 minuto.
+
+## 4. Ponerlo en el curso de Moodle
+
+**Opción A — enlace (recomendada, funciona siempre):**
+Activar edición → Añadir actividad o recurso → **URL** → pega el enlace del curso → en *Apariencia* elige “Nueva ventana” o “En ventana emergente” → Guardar.
+
+**Opción B — dentro de la página (iframe):**
+En `/enlaces` copia el “Código para incrustar”. En una **Etiqueta** o **Página** de Moodle, pulsa el botón `</>` (código HTML) del editor y pégalo. Usa la vista compacta (`?vista=compacta`). Algunos Moodle bloquean iframes para docentes; si no aparece, usa la opción A.
+Solo los dominios de `ALLOWED_FRAME_ANCESTORS` (por defecto `https://*.unemi.edu.ec`) pueden incrustar a Beto.
+
+## 5. Activar la IA (opcional, tiene costo)
+
+Por defecto (`BETO_MODE=demo`) Beto muestra los fragmentos del material que responden la pregunta, sin costo. Para que redacte respuestas:
+
+- En Render → Environment: `BETO_MODE=ai` y `OPENAI_API_KEY=...` (la clave solo vive en el servidor, nunca en GitHub).
+- `MAX_AI_REQUESTS_PER_DAY` (300 por defecto) limita el gasto diario; al llegar al tope Beto vuelve a mostrar fragmentos.
+- La IA solo recibe la pregunta y los fragmentos del curso, y se le ordena no responder fuera del material.
+
+## 6. Seguridad y privacidad
+
+- Al no haber login, **cualquiera con el enlace puede preguntar** y ver extractos del material. Sube solo material que pueda ser visto por los estudiantes del curso. Nunca notas, listas, cédulas ni datos personales.
+- Límite de preguntas por minuto por persona (`MAX_QUESTIONS_PER_MINUTE`, 8 por defecto).
+- Las respuestas se muestran como texto (no HTML) y la página tiene encabezados de seguridad.
+
+## 7. Pruebas
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```

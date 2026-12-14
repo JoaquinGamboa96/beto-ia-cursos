@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: beto-ia-cursos
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: BETO_MODE
+        value: demo
+      - key: MAX_AI_REQUESTS_PER_DAY
+        value: "300"
+      - key: ALLOWED_FRAME_ANCESTORS
+        value: "https://*.unemi.edu.ec"
+      - key: OPENAI_API_KEY
+        sync: false

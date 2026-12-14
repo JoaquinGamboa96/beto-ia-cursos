@@ -1,0 +1,30 @@
+BETO SIN LOGIN - UN ENLACE POR CURSO (NO ES PLUGIN)
+====================================================
+
+QUÉ CAMBIÓ
+- Ya no pide cédula, PIN ni código. El estudiante abre el enlace y pregunta.
+- Cada carpeta dentro de knowledge/ es un curso. No hay que tocar código.
+- La página /enlaces te da el link de cada curso listo para copiar.
+
+AGREGAR UN CURSO
+1. Crea una carpeta en knowledge/ con nombre en minúsculas y guiones,
+   por ejemplo: knowledge/matematica-basica
+2. Pon dentro los PDF (con texto), Word .docx, PowerPoint .pptx, .md o .txt.
+3. (Opcional) Copia knowledge/python-demo/curso.json y cambia nombre y sugerencias.
+4. Sube los cambios a GitHub. Render vuelve a publicar solo.
+5. Tu enlace será: https://TU-SERVICIO.onrender.com/c/matematica-basica
+
+PROBAR EN WINDOWS
+1. Instala Python 3.11 o superior.
+2. Doble clic en start-local.bat
+3. Abre http://127.0.0.1:8000/enlaces
+
+PEGAR EN MOODLE
+Activar edición > Añadir actividad o recurso > URL > pega el enlace del curso >
+Apariencia: "En ventana emergente" o "Nueva ventana" > Guardar.
+(Opcional) Para verlo dentro de la página: copia el código iframe de /enlaces
+en una Etiqueta o Página, usando el botón "</>" del editor.
+
+IMPORTANTE
+- Cualquiera con el enlace puede preguntar: usa solo material que pueda ser visto
+  por los estudiantes. No subas notas, listas de estudiantes ni datos personales.
