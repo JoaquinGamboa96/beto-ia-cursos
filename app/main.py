@@ -339,7 +339,11 @@ def passages_from_page(body: AskRequest) -> list[Passage]:
 async def ask_page(body: AskRequest, request: Request):
     enforce_rate_limit(client_ip(request))
     question = re.sub(r'\s+', ' ', body.question).strip()
-    passages = retrieve(question, passages_from_page(body))
+    found = retrieve(question, passages_from_page(body), limit=8)
+    # Los archivos (compendios, guías, diapositivas) explican más que la portada del curso:
+    # se priorizan si responden la pregunta.
+    files = [p for p in found if p.location.startswith('Archivo: ')]
+    passages = (files + [p for p in found if p not in files])[:3]
     sources = [{'source': p.location.split(' · ')[0].removeprefix('Archivo: '),
                 'location': 'archivo del curso' if p.location.startswith('Archivo: ') else 'página del curso'}
                for p in passages]
