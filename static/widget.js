@@ -196,6 +196,7 @@
     } catch (e) { return null; }
   }
   function cachePut(link, text) {
+    if (!text) return;  // No se guardan lecturas fallidas: se reintentan la próxima vez.
     try { localStorage.setItem('betoDoc:' + link, JSON.stringify({ t: Date.now(), text: text })); } catch (e) { /* sin espacio */ }
   }
 
