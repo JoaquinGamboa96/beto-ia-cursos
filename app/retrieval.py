@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Iterable
 
 SUPPORTED = {'.pdf', '.pptx', '.docx', '.md', '.txt'}
-STOP = set('a al algo ante asi como con cual cuales cuando de del desde donde dos el ella en entre era es esa eso esta este esto estos fue ha hay la las le lo los mas me mi mis muy no o para pero por porque que quien se ser si sin sobre son su sus te tu un una uno unos y ya puede puedo hacer curso tema explica indicar dime favor necesito informacion'.split())
+STOP = set('a al algo ante asi como con cual cuales cuando de del desde donde dos el ella en entre era es esa eso esta este esto estos fue ha hay la las le lo los mas me mi mis muy no o para pero por porque que quien se ser si sin sobre son su sus te tu un una uno unos y ya puede puedo hacer curso tema explica indicar dime favor necesito informacion tiene tienen debo debe deben revisar saber quiero podria seria sera cuanto cuanta donde esta estan hola gracias'.split())
 
 @dataclass(frozen=True)
 class Passage:
@@ -28,10 +28,16 @@ class Passage:
 def normalized_terms(text: str) -> list[str]:
     text = unicodedata.normalize('NFKD', text.lower())
     text = ''.join(c for c in text if not unicodedata.combining(c))
-    return [
-        (t[:-1] if t.endswith('s') and len(t) > 4 else t)
-        for t in re.findall(r'[a-z0-9]+', text) if len(t) >= 3 and t not in STOP
-    ]
+    return [stem(t) for t in re.findall(r'[a-z0-9]+', text) if len(t) >= 3 and t not in STOP]
+
+
+def stem(t: str) -> str:
+    """Plural simple en español: unidades→unidad, protocolos→protocolo, clases→clase."""
+    if len(t) > 5 and t.endswith('es') and t[-3] in 'dlnrz':
+        return t[:-2]
+    if len(t) > 4 and t.endswith('s'):
+        return t[:-1]
+    return t
 
 
 def document_parts(path: Path) -> Iterable[tuple[str, str]]:
