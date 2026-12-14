@@ -61,7 +61,8 @@
   function isDone(li) {
     var id = (li.id || '').replace('module-', '');
     var idx = id && document.querySelector('[data-for="cm"][data-id="' + id + '"] [data-for="cm_completion"]');
-    if (idx && idx.getAttribute('data-value') && idx.getAttribute('data-value') !== '0') return true;
+    // 1 = completada, 2 = aprobada (Moodle). Sin finalización, Moodle pone NaN o 0.
+    if (idx && /^[12]$/.test(idx.getAttribute('data-value') || '')) return true;
     var info = li.querySelector('[data-region="completionrequirements"], [data-region="completion-info"], .completion-info, .automatic-completion-conditions');
     if (!info) return false;
     var badges = info.querySelectorAll('.badge, [role="listitem"], button');
