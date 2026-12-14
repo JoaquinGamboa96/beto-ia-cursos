@@ -124,3 +124,10 @@ body.compact .top-actions .reset { padding:7px 8px; }
 .card .item.done { border-left-color:#16a87e; opacity:.85; }
 .card .item.done small { color:#13865f; font-weight:700; }
 .card .item.late { border-left-color:#9aa5b1; }
+.card .pills { display:flex; flex-wrap:wrap; gap:6px; }
+.card .pill { font-size:10px; font-weight:800; letter-spacing:.3px; padding:3px 8px; border-radius:999px; text-transform:uppercase; }
+.card .pill.active { background:#e3f6ec; color:#13865f; border:1px solid #a9e0c6; }
+.card .pill.closed { background:#fde8e6; color:#c0352b; border:1px solid #f5b8b2; }
+.card .pill.soon { background:#fff3dc; color:#a86a00; border:1px solid #f3d08a; }
+.card .pill.sent { background:#e3f6ec; color:#13865f; }
+.card .pill.missing { background:#eef1f4; color:#5b6a7b; }

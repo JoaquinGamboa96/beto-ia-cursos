@@ -98,7 +98,7 @@ function activityRow(a, kind) {
   name.textContent = a.name;
   const info = document.createElement('small');
   if (kind === 'done') {
-    info.textContent = 'Ya cumpliste ✓';
+    info.textContent = a.closes ? `Cierre: ${fmt(a.closes)}` : 'Ya cumpliste';
     row.classList.add('done');
   } else if (kind === 'late') {
     info.textContent = `Cerró el ${fmt(a.closes)} y no encontré tu envío`;
@@ -114,7 +114,19 @@ function activityRow(a, kind) {
       : `Abierta · cierra en ${timeLeft(a.closes)} (${fmt(a.closes)})`;
     row.classList.add(notYet ? 'soon' : left < 48 * 3600000 ? 'urgent' : 'open');
   }
-  row.append(name, info);
+  const tags = document.createElement('div');
+  tags.className = 'pills';
+  const notOpen = a.opens && new Date(a.opens) > now;
+  const closed = a.closes && new Date(a.closes) <= now;
+  const state = document.createElement('span');
+  state.className = 'pill ' + (closed ? 'closed' : notOpen ? 'soon' : 'active');
+  state.textContent = closed ? '● Inactiva / cerrada' : notOpen ? '● Por abrir' : '● Activa';
+  const sent = document.createElement('span');
+  sent.className = 'pill ' + (a.done ? 'sent' : 'missing');
+  sent.textContent = a.done ? '✓ Enviada' : '○ No enviada';
+  tags.append(state);
+  if (!isTeacher) tags.append(sent);
+  row.append(name, tags, info);
   if (a.link && kind !== 'done') row.appendChild(linkEl('Ir a la actividad ↗', a.link, 'go'));
   return row;
 }
@@ -140,7 +152,7 @@ function showActivities(auto) {
     if (done.length || late.length) rows.push(groupTitle('Te falta'));
     todo.forEach((a) => rows.push(activityRow(a, 'todo')));
   }
-  if (late.length && !auto) {
+  if (late.length) {
     rows.push(groupTitle('Ya cerraron'));
     late.forEach((a) => rows.push(activityRow(a, 'late')));
   }
