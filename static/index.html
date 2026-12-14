@@ -42,7 +42,11 @@
         <div class="chat-top">
           <img class="avatar" src="/static/beto.png" alt="" />
           <div><strong>Beto</strong><small id="chatSubtitle">Tu acompañante de aprendizaje</small></div>
-          <button id="resetButton" type="button" class="reset">Reiniciar chat</button>
+          <div class="top-actions">
+            <button id="todoButton" type="button" class="reset" hidden title="Actividades pendientes">⏰ Pendientes</button>
+            <button id="materialsButton" type="button" class="reset" hidden title="Materiales para descargar">📂 Materiales</button>
+            <button id="resetButton" type="button" class="reset" title="Reiniciar chat">↺</button>
+          </div>
         </div>
         <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions"></div>
         <div class="chat-bottom">

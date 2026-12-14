@@ -10,11 +10,12 @@ import os
 import re
 import time
 from collections import defaultdict, deque
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -57,7 +58,48 @@ def read_course_config(folder: Path) -> dict:
     suggestions = [str(s)[:120] for s in (raw if isinstance(raw, list) else []) if str(s).strip()][:4]
     notice = str(cfg.get('aviso') or 'Beto responde solo con el material cargado para este curso. '
                  'Ante dudas, consulta siempre a tu docente.')[:300]
-    return {'name': name, 'suggestions': suggestions, 'notice': notice}
+    return {'name': name, 'suggestions': suggestions, 'notice': notice,
+            'activities': parse_activities(cfg.get('actividades')),
+            'materials': parse_materials(cfg.get('materiales'))}
+
+
+def safe_link(value) -> str:
+    link = str(value or '').strip()
+    return link if link.startswith('https://') and len(link) < 600 else ''
+
+
+def parse_date(value):
+    try:
+        moment = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else None  # Exige zona horaria, p. ej. -05:00
+
+
+def parse_activities(raw) -> list[dict]:
+    """Actividades con fecha de cierre para los recordatorios (curso.json → actividades)."""
+    items = []
+    for a in raw if isinstance(raw, list) else []:
+        if not isinstance(a, dict):
+            continue
+        closes = parse_date(a.get('cierra'))
+        if not a.get('nombre') or not closes:
+            continue
+        opens = parse_date(a.get('abre'))
+        items.append({'name': str(a['nombre'])[:120], 'opens': opens.isoformat() if opens else None,
+                      'closes': closes.isoformat(), 'link': safe_link(a.get('enlace'))})
+    return sorted(items, key=lambda x: x['closes'])[:30]
+
+
+def parse_materials(raw) -> list[dict]:
+    """Materiales descargables (PDF, PPTX, etc.) del curso (curso.json → materiales)."""
+    items = []
+    for m in raw if isinstance(raw, list) else []:
+        if not isinstance(m, dict) or not m.get('titulo') or not safe_link(m.get('enlace')):
+            continue
+        items.append({'title': str(m['titulo'])[:160], 'group': str(m.get('grupo') or 'Materiales')[:80],
+                      'type': str(m.get('tipo') or '').upper()[:8], 'link': safe_link(m['enlace'])})
+    return items[:100]
 
 
 def discover_courses(root: Path) -> tuple[dict, dict]:
@@ -79,6 +121,8 @@ COURSES, INDEX = discover_courses(CONTENT)
 
 app = FastAPI(title='BETO IA WEB', docs_url=None, redoc_url=None, openapi_url=None)
 app.mount('/static', StaticFiles(directory=str(STATIC)), name='static')
+# La burbuja (widget.js) corre dentro de Moodle y consulta los recordatorios del curso.
+app.add_middleware(CORSMiddleware, allow_origins=['*'], allow_methods=['GET'], allow_headers=[])
 
 lock = Lock()
 requests_by_ip: dict[str, deque] = defaultdict(deque)
@@ -146,6 +190,7 @@ def course_info(course: str):
     c = get_course(course)
     return {
         'name': c['name'], 'mode': MODE, 'suggestions': c['suggestions'], 'notice': c['notice'],
+        'activities': c['activities'], 'materials': c['materials'],
         'document_count': len(set(p.source for p in INDEX[course])),
     }
 

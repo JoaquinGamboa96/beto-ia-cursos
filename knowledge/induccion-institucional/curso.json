@@ -1,10 +1,40 @@
 {
   "nombre": "Inducción Institucional Diciembre — UNEMI",
   "sugerencias": [
-    "¿Qué unidades tiene el curso?",
-    "¿Cuándo cierra el Cuestionario Final?",
+    "¿Qué actividades me faltan?",
+    "Quiero descargar los materiales",
     "¿Qué protocolos debo revisar?",
     "¿Cuál es la misión de la UNEMI?"
   ],
-  "aviso": "Beto responde solo con el material de este curso de inducción. Para dudas oficiales, consulta a la Dirección de Perfeccionamiento Académico."
+  "aviso": "Beto responde solo con el material de este curso de inducción. Para dudas oficiales, consulta a la Dirección de Perfeccionamiento Académico.",
+  "actividades": [
+    {"nombre": "Test N1", "abre": "2026-12-15T00:00:00-05:00", "cierra": "2026-12-18T23:59:00-05:00",
+     "enlace": "https://capacitaciondocente.unemi.edu.ec/mod/quiz/view.php?id=2207"},
+    {"nombre": "Cuestionario Final", "abre": "2026-12-15T01:54:00-05:00", "cierra": "2026-12-18T23:59:00-05:00",
+     "enlace": "https://capacitaciondocente.unemi.edu.ec/mod/quiz/view.php?id=2209"}
+  ],
+  "materiales": [
+    {"grupo": "Para recordar", "titulo": "Ayuda Memoria", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/mod/resource/view.php?id=2204"},
+    {"grupo": "Unidad 3: Código de Ética", "titulo": "Presentación: Principios, valores y conducta institucional", "tipo": "PPTX", "enlace": "https://docs.google.com/presentation/d/1eeoUSmHYd5Ldschut1C0DrYJZlM0xz-h/export/pptx"},
+    {"grupo": "Unidad 3: Código de Ética", "titulo": "Presentación: Principios, valores y conducta institucional", "tipo": "PDF", "enlace": "https://docs.google.com/presentation/d/1eeoUSmHYd5Ldschut1C0DrYJZlM0xz-h/export/pdf"},
+    {"grupo": "Recursos talento humano", "titulo": "Código de Ética de la UNEMI", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7435/mod_folder/content/0/CODIGO-DE-ETICA-DE-LA-UNIVERSIDAD-ESTATAL-DE-MILAGRO_v2%20%281%29.pdf?forcedownload=1"},
+    {"grupo": "Recursos talento humano", "titulo": "Instructivo de jornadas de trabajo y control de asistencia", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7435/mod_folder/content/0/INSTRUCTIVO-DE-LAS-JORNADAS-DE-TRABAJO-Y-EL-CONTROL-DE-ASISTENCIA-DE-LOS-SERVIDORES-P%C3%9ABLICOS-DE-LA-UNIVERSIDAD-ESTATAL-DE-MILAGRO%20%281%29.pdf?forcedownload=1"},
+    {"grupo": "Recursos talento humano", "titulo": "Manual de registro de asistencia SAGEST", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7435/mod_folder/content/0/MANUAL%20DE%20REGISTRO%20DE%20ASISTENCIA%20SAGEST.pdf?forcedownload=1"},
+    {"grupo": "Recursos talento humano", "titulo": "Reglamento interno de higiene y seguridad", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7435/mod_folder/content/0/REGLAMENTO%20INTERNO%20DE%20HIGIENE%20Y%20SEGURIDAD%20DE%20LA%20UNIVERSIDAD%20ESTATAL%20DE%20MILAGRO?forcedownload=1"},
+    {"grupo": "Recursos talento humano", "titulo": "Reglamento interno de trabajo", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7435/mod_folder/content/0/REGLAMENTO-INTERNO-DE-TRABAJO-DE-LA-UNIVERSIDAD-ESTATAL-DE-MILAGRO.pdf?forcedownload=1"},
+    {"grupo": "Lineamientos", "titulo": "01 Lineamientos para el periodo académico estudiantil", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Lineamientos/01%20-%20Linamientos%20para%20el%20periodo%20academico%20estudiantil.pdf?forcedownload=1"},
+    {"grupo": "Lineamientos", "titulo": "02 Lineamientos para el seguimiento al sílabo", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Lineamientos/02%20-%20Lineamientos%20para%20la%20planificaci%C3%B3n%2C%20ejecuci%C3%B3n%20y%20generaci%C3%B3n%20de%20resultados%20del%20seguimiento%20al%20s%C3%ADlabo_Certificado.pdf?forcedownload=1"},
+    {"grupo": "Lineamientos", "titulo": "03 Lineamiento para el uso del Balcón de Servicios", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Lineamientos/03%20-%20Lineamiento%20para%20el%20uso%20del%20Balc%C3%B3n%20de%20Servicios%20de%20la%20UNEMI.pdf?forcedownload=1"},
+    {"grupo": "Protocolos", "titulo": "01 Protocolo docente para la ejecución de las clases", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Protocolos/01%20-%20Protocolo%20docente%20para%20la%20ejecuci%C3%B3n%20de%20las%20clases%20derivado%20de%20los%20lineamientos%20para%20el%20periodo%20acad%C3%A9mico%20estudiantil.pdf?forcedownload=1"},
+    {"grupo": "Protocolos", "titulo": "02 Protocolo para el uso ético y responsable de la IA", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Protocolos/02%20-%20Protocolo%20para%20el%20uso%20%C3%A9tico%20y%20responsable%20de%20la%20inteligencia%20artificial%20en%20la%20Universidad%20Estatal%20de%20Milagro.pdf?forcedownload=1"},
+    {"grupo": "Protocolos", "titulo": "03 Protocolo de actividades evaluativas y exámenes (PRO013)", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Protocolos/03%20-%20Protocolo%20Acad%C3%A9mico%20estructuraci%C3%B3n%20de%20actividades%20evaluativas%20y%20ex%C3%A1menes%20PRO013%20v2.1.pdf?forcedownload=1"},
+    {"grupo": "Protocolos", "titulo": "04 Protocolo de titulación (PRO015)", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Protocolos/04%20-%20Protocolo%20para%20el%20desarrollo%20del%20proceso%20y%20de%20las%20asignaturas%20de%20titulaci%C3%B3n%20PRO015%20v1.0.pdf?forcedownload=1"},
+    {"grupo": "Protocolos", "titulo": "05 Protocolo de tutorías académicas estudiantiles", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7436/mod_folder/content/0/Protocolos/05%20-%20Protocolo%20para%20la%20Ejecuci%C3%B3n%20de%20Tutor%C3%ADas%20Acad%C3%A9micas%20Estudiantiles%20V2.0.pdf?forcedownload=1"},
+    {"grupo": "Instructivos", "titulo": "Instructivo de control de asistencia y cumplimiento de actividades", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Instructivos/Instructivo%20de%20control%20de%20asistencia%20y%20cumplimiento%20de%20actividades%20de%20la%20UNEMI.pdf?forcedownload=1"},
+    {"grupo": "Instructivos", "titulo": "Instructivo para la aplicación de exámenes", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Instructivos/Instructivo%20para%20la%20aplicaci%C3%B3n%20de%20ex%C3%A1menes%20de%20la%20UNEMI.pdf?forcedownload=1"},
+    {"grupo": "Reglamentos", "titulo": "Reglamento de carrera y escalafón del personal académico de la UNEMI", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Reglamentos/Reglamento%20de%20carrera%20y%20escalaf%C3%B3n%20del%20personal%20acad%C3%A9mico%20de%20la%20UNEMI.pdf?forcedownload=1"},
+    {"grupo": "Reglamentos", "titulo": "Reglamento de Carrera y Escalafón del Personal Académico del SES", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Reglamentos/Reglamento%20de%20Carrera%20y%20Escalaf%C3%B3n%20del%20Personal%20Acad%C3%A9mico%20del%20SES.pdf?forcedownload=1"},
+    {"grupo": "Reglamentos", "titulo": "Reglamento de Régimen Académico", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Reglamentos/Reglamento%20de%20R%C3%A9gimen%20Acad%C3%A9mico.pdf?forcedownload=1"},
+    {"grupo": "Reglamentos", "titulo": "Reglamento de Facultades de Grado de la UNEMI", "tipo": "PDF", "enlace": "https://capacitaciondocente.unemi.edu.ec/pluginfile.php/7437/mod_folder/content/0/Reglamentos/Ro.%20de%20Facultades%20de%20Grado%20de%20la%20UNEMI.pdf?forcedownload=1"}
+  ]
 }

@@ -107,3 +107,32 @@ def test_ai_daily_cap_falls_back_to_material(monkeypatch):
                     headers={'x-forwarded-for': '10.0.0.10'})
     assert r.status_code == 200
     assert r.json()['mode'] == 'demo'
+
+
+def test_activities_and_materials_from_config(tmp_path):
+    import json
+    folder = tmp_path / 'curso-x'
+    folder.mkdir()
+    (folder / 'guia.md').write_text('Contenido del curso de prueba.', encoding='utf-8')
+    (folder / 'curso.json').write_text(json.dumps({
+        'actividades': [
+            {'nombre': 'Final', 'cierra': '2026-12-18T23:59:00-05:00', 'enlace': 'https://moodle.test/q'},
+            {'nombre': 'Sin zona', 'cierra': '2026-12-18T23:59:00'},
+            {'nombre': 'Mal enlace', 'cierra': '2026-12-10T10:00:00-05:00', 'enlace': 'javascript:alert(1)'},
+        ],
+        'materiales': [
+            {'titulo': 'Guía', 'tipo': 'pdf', 'enlace': 'https://moodle.test/g.pdf'},
+            {'titulo': 'Malo', 'enlace': 'http://inseguro.test/x.pdf'},
+        ],
+    }), encoding='utf-8')
+    courses, _ = discover_courses(tmp_path)
+    c = courses['curso-x']
+    assert [a['name'] for a in c['activities']] == ['Mal enlace', 'Final']
+    assert c['activities'][0]['link'] == ''
+    assert c['materials'] == [{'title': 'Guía', 'group': 'Materiales', 'type': 'PDF', 'link': 'https://moodle.test/g.pdf'}]
+
+
+def test_course_api_allows_widget_cors():
+    r = client.get('/api/course/python-demo', headers={'Origin': 'https://capacitaciondocente.unemi.edu.ec'})
+    assert r.headers.get('access-control-allow-origin') == '*'
+    assert r.json()['activities'] == []

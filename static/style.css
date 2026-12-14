@@ -74,3 +74,24 @@ body.compact .chat { height:100vh; }
 .copy-box input, .copy-box textarea { flex:1; min-width:0; font:12px ui-monospace,Consolas,monospace; padding:10px; border:1px solid #ccdce7; border-radius:10px; background:white; color:#263b50; resize:vertical; }
 .copy-box textarea { min-height:62px; }
 .copy-box button { border:0; border-radius:10px; padding:0 16px; font-weight:700; background:#146481; color:white; cursor:pointer; }
+/* Acciones del chat, recordatorios y materiales */
+.top-actions { margin-left:auto; display:flex; gap:6px; }
+.top-actions .reset { margin-left:0; font-size:12px; padding:8px 10px; }
+.bubble.card { white-space:normal; display:flex; flex-direction:column; gap:8px; width:100%; }
+.bubble.card > strong { font-size:14px; }
+.bubble.alert { background:#fff6e8; border:1px solid #ffd79a; }
+.card .item { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border-radius:12px; background:white; border-left:4px solid #16a87e; }
+.card .item.urgent { border-left-color:#e0482f; }
+.card .item.soon { border-left-color:#f0a020; }
+.card .item b { font-size:13px; }
+.card .item small { color:#5b6a7b; font-size:12px; }
+.card .item .go { font-size:12px; font-weight:700; color:#146481; }
+.card .note { color:#8a6a3a; font-size:11px; }
+.card .group { font-size:11px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:#25556b; margin-top:6px; }
+.card .item.file { flex-direction:row; align-items:center; gap:10px; border-left:0; padding:8px 10px; }
+.card .item.file .dl { font-size:13px; color:#163f5c; text-decoration:none; }
+.card .item.file .dl:hover { text-decoration:underline; }
+.tag { flex:none; font-size:10px; font-weight:800; padding:4px 6px; border-radius:6px; background:#e7eef4; color:#25556b; }
+.tag.pdf { background:#fde5e2; color:#b3261e; }
+.tag.pptx, .tag.ppt { background:#ffe9d6; color:#b44d00; }
+body.compact .top-actions .reset { padding:7px 8px; }

@@ -26,6 +26,13 @@
     'transition:opacity .18s ease,transform .18s ease}' +
     '#beto-w-panel.beto-open{opacity:1;transform:none;pointer-events:auto}' +
     '#beto-w-panel iframe{width:100%;height:100%;border:0;display:block}' +
+    '#beto-w-badge{position:absolute;top:-4px;left:30px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;' +
+    'background:#e0482f;color:#fff;font:700 11px/20px system-ui,Arial,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff}' +
+    '#beto-w-tip{position:fixed;right:22px;bottom:86px;z-index:2147483000;max-width:300px;padding:12px 34px 12px 14px;' +
+    'border-radius:14px;background:#fff6e8;border:1px solid #ffd79a;color:#4a3410;box-shadow:0 10px 30px rgba(11,36,65,.22);' +
+    'font:13px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;cursor:pointer}' +
+    '#beto-w-tip b{display:block;color:#0b2540;margin-bottom:3px}' +
+    '#beto-w-tip button{position:absolute;top:6px;right:8px;border:0;background:none;font-size:16px;color:#8a6a3a;cursor:pointer}' +
     '@media(max-width:520px){#beto-w-panel{right:12px;left:12px;width:auto;bottom:78px}#beto-w-btn{right:12px;bottom:14px}}';
   var style = document.createElement('style');
   style.textContent = css;
@@ -65,6 +72,48 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && panel.classList.contains('beto-open')) btn.click();
   });
+
+  function fmt(iso) {
+    return new Date(iso).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function showReminders(info) {
+    var now = Date.now();
+    var list = (info.activities || []).filter(function (a) { return new Date(a.closes) > now; });
+    if (!list.length) return;
+    var badge = document.createElement('span');
+    badge.id = 'beto-w-badge';
+    badge.textContent = String(list.length);
+    btn.appendChild(badge);
+    var key = 'betoTip:' + curso + ':' + new Date().toDateString();
+    try { if (sessionStorage.getItem(key)) return; } catch (e) { /* sin almacenamiento */ }
+    var first = list[0];
+    var tip = document.createElement('div');
+    tip.id = 'beto-w-tip';
+    tip.setAttribute('role', 'status');
+    var title = document.createElement('b');
+    title.textContent = '⏰ Tienes ' + list.length + (list.length > 1 ? ' actividades pendientes' : ' actividad pendiente');
+    var text = document.createElement('span');
+    var opensLater = first.opens && new Date(first.opens) > now;
+    text.textContent = first.name + (opensLater ? ' abre el ' + fmt(first.opens) + ' y cierra el ' : ' cierra el ') + fmt(first.closes);
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Cerrar aviso');
+    close.textContent = '×';
+    function dismiss(e) {
+      if (e) e.stopPropagation();
+      tip.remove();
+      try { sessionStorage.setItem(key, '1'); } catch (err) { /* nada */ }
+    }
+    close.addEventListener('click', dismiss);
+    tip.addEventListener('click', function () { dismiss(); if (!panel.classList.contains('beto-open')) btn.click(); });
+    btn.addEventListener('click', function () { if (tip.isConnected) dismiss(); });
+    tip.append(title, text, close);
+    document.body.appendChild(tip);
+  }
+  fetch(origin + '/api/course/' + encodeURIComponent(curso), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (info) { if (info) showReminders(info); })
+    .catch(function () { /* servidor dormido o sin conexión: la burbuja funciona igual */ });
 
   function mount() { document.body.appendChild(panel); document.body.appendChild(btn); }
   if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);

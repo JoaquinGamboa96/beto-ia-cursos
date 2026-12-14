@@ -88,3 +88,22 @@ En `/enlaces` copia el código "Burbuja flotante". Se ve así:
 ```
 
 En Moodle: Activar edición → Añadir actividad o recurso → **Área de texto y medios** (Etiqueta) → en el editor pulsa `</>` (código HTML) → pega el código → Guardar. Aparece un botón "Pregúntale a Beto" en la esquina inferior derecha de la página del curso que abre el chat sin login. Moodle solo conserva el `<script>` si quien lo pega tiene permiso de contenido confiable (por ejemplo, un administrador); si desaparece al guardar, usa el enlace URL.
+
+## 9. Recordatorios de actividades y materiales para descargar
+
+En `curso.json` puedes agregar:
+
+```json
+"actividades": [
+  {"nombre": "Cuestionario Final", "abre": "2026-12-15T01:54:00-05:00",
+   "cierra": "2026-12-18T23:59:00-05:00", "enlace": "https://.../mod/quiz/view.php?id=2209"}
+],
+"materiales": [
+  {"grupo": "Reglamentos", "titulo": "Reglamento de Régimen Académico", "tipo": "PDF", "enlace": "https://..."}
+]
+```
+
+- La burbuja muestra un número rojo con las actividades que aún no cierran y un aviso "⏰ Tienes N actividades pendientes" (una vez al día por sesión).
+- En el chat aparecen los botones **⏰ Pendientes** y **📂 Materiales**, y Beto responde a "¿qué me falta?" o "quiero descargar los materiales".
+- Sin login, Beto no sabe quién ya entregó: el recordatorio se basa en las fechas del curso.
+- Las fechas deben llevar zona horaria (`-05:00` para Ecuador). Los enlaces deben empezar con `https://`.
