@@ -20,6 +20,9 @@ LABELS = set('asignatura contexto formato fuente fuentes listo introduccion obje
              'duracion nombre rol tarea instrucciones instruccion producto entregable paso nota criterio criterios '
              'fecha hora enlace link ejemplo resultado resultados lectura importante idea clave recuerda pregunta '
              'respuesta prompt tiempo lugar materiales recursos evaluacion puntaje valor total'.split())
+IMPERATIVES = set('escribe titula pulsa elige usa abre haz crea copia pega selecciona entra ingresa sube comparte '
+                  'redacta revisa descarga participa agrega guarda presiona anade da dale marca completa responde '
+                  'lee mira observa busca inicia cierra envia pide refina toma trabaja conecta prueba'.split())
 DANGLING = set('de del y e o u en la el los las a al que para con por un una su sus como'.split())
 DEF_VERBS = r'(?:es|son|se define como|se definen como|se entiende como|se entiende por|consiste en|consisten en|se refiere a|se refieren a|significa)'
 
@@ -94,7 +97,8 @@ def keywords(sections: list[tuple[str, str]], limit: int = 40) -> list[str]:
     for _, text in sections:
         for w in re.findall(r'[A-Za-zÁÉÍÓÚÑáéíóúñü]{7,}', text):
             p = _plain(w)
-            if p not in STOP and p not in GENERIC and not p.endswith('mente'):
+            if (p not in STOP and p not in GENERIC and p not in IMPERATIVES and not p.endswith('mente')
+                    and not re.search(r'(ar|er|ir)$', p)):
                 counts[w.lower()] += 1
     return [w for w, n in counts.most_common(limit * 2) if n >= 2][:limit]
 
@@ -123,7 +127,8 @@ def quiz(sections: list[tuple[str, str]], count: int = 6, seed: int | None = Non
         # En PDF las líneas se cortan a mitad de frase: se unen antes de dividir en oraciones.
         text = re.sub(r'(?<=[a-záéíóúñü,])\n(?=[a-záéíóúñü])', ' ', text)
         for s in sentences(text):
-            if not re.match(r'^[A-ZÁÉÍÓÚÑ¿¡]', s) or not s.endswith(('.', '!')):
+            if (not re.match(r'^[A-ZÁÉÍÓÚÑ¿¡]', s) or not s.endswith(('.', '!'))
+                    or _plain(s.split()[0]).strip('¿¡,') in IMPERATIVES):
                 continue
             if not 60 <= len(s) <= 240 or s.endswith('?') or s.count(':') > 1 or _looks_like_title(s):
                 continue
