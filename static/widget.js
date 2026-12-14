@@ -143,6 +143,8 @@
     // Solo quien puede editar el curso ve el botón «Modo de edición». Con «Cambiar rol a… Estudiante» desaparece.
     var teacher = document.body.classList.contains('editing') ||
       !!document.querySelector('.editmode-switch-form, input[name="setmode"], [data-action="toggle-edit-mode"]');
+    return { course: course.slice(0, 200), url: pageUrl, teacher: teacher, checked: false, sections: sections.slice(0, 150),
+      activities: activities.slice(0, 40), materials: materials.slice(0, 120), items: items.slice(0, 300), faq: faq };
   }
 
   /* ---------- Interfaz: botón, panel y aviso ---------- */
