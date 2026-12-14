@@ -89,7 +89,7 @@
 
     function addMaterial(title, href, group) {
       if (!href || seen[href] || !(/^https:\/\//.test(href) || sameSite(href))) return;
-      if (!/pluginfile\.php|mod\/(resource|folder)\/|export\/(pdf|pptx)|drive\.google|docs\.google/.test(href)) return;
+      if (!/pluginfile\.php|mod\/(resource|folder|url|page)\/view|export\/(pdf|pptx)|drive\.google|docs\.google/.test(href)) return;
       seen[href] = 1;
       var name = clean(title) || decodeURIComponent(href.split('?')[0].split('/').pop() || 'Archivo');
       materials.push({ title: name.slice(0, 160), group: (group || 'Materiales').slice(0, 80), type: fileType(href, name), link: href });
@@ -118,8 +118,9 @@
           if (d.closes) activities.push({ name: name.slice(0, 120), opens: d.opens ? d.opens.toISOString() : null,
             closes: d.closes.toISOString(), link: link ? link.href : '', done: isDone(li) });
         }
-        if (link && /^(resource|folder)$/.test(type)) addMaterial(name, link.href, secName);
-        li.querySelectorAll('a[href]').forEach(function (a) { addMaterial(a.textContent, a.href, secName); });
+        if (link && /^(resource|folder|url|page)$/.test(type)) addMaterial(name, link.href, secName);
+        li.querySelectorAll('a[href]').forEach(function (a) { addMaterial(a.textContent || name, a.href, secName); });
+        li.querySelectorAll('iframe[src]').forEach(function (f) { addMaterial(name || f.title, f.src, secName); });
       });
       if (!sec.querySelector('li.activity')) parts.push(clean(sec.innerText || sec.textContent));
       var text = parts.filter(Boolean).join('\n\n');
@@ -218,6 +219,7 @@
     if (!sameSite(item.link)) return Promise.resolve('');
     var url = item.link;
     if (/mod\/resource\/view\.php/.test(url) && !/redirect=1/.test(url)) url += '&redirect=1';
+    if (/mod\/url\/view\.php/.test(url) && !/forceview=1/.test(url)) url += '&forceview=1';  // Sin saltar al sitio externo
     return fetch(url, { credentials: 'include' }).then(function (resp) {
       var type = resp.headers.get('content-type') || '';
       if (!resp.ok) return '';
@@ -225,9 +227,12 @@
         // Carpeta o página de Moodle: se buscan sus archivos y se agregan a la lista.
         return resp.text().then(function (html) {
           var doc = new DOMParser().parseFromString(html, 'text/html');
-          doc.querySelectorAll('#region-main a[href*="pluginfile.php"]').forEach(function (a) {
-            var href = new URL(a.getAttribute('href'), url).href;
-            queue.push({ title: (a.textContent || '').trim() || href.split('/').pop(), link: href, type: 'ARCHIVO', group: item.title });
+          doc.querySelectorAll('#region-main a[href], #region-main iframe[src]').forEach(function (a) {
+            var raw = a.getAttribute('href') || a.getAttribute('src');
+            var href;
+            try { href = new URL(raw, url).href; } catch (e) { return; }
+            if (!/pluginfile\.php|drive\.google\.com\/(file|open|uc)|docs\.google\.com\/(presentation|document)\/d\//.test(href)) return;
+            queue.push({ title: item.title || (a.textContent || '').trim() || href.split('/').pop(), link: href, type: 'ARCHIVO', group: item.title });
           });
           var main = doc.querySelector('#region-main [role="main"], #region-main');
           return main && /mod\/page\//.test(url) ? (main.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80000) : '';
