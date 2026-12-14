@@ -16,6 +16,11 @@ ARTICLES = r'(?:(?:El|La|Los|Las|Un|Una|Unos|Unas)\s+)'
 BAD_TERM = set('esto esta este estos estas eso ello aquí aqui que lo cual donde cuando también tambien '
                'objetivo resultado unidad semana tema actividad nota importante recuerda fecha clase '
                'página pagina documento'.split())
+LABELS = set('asignatura contexto formato fuente fuentes listo introduccion objetivo objetivos tema docente modalidad '
+             'duracion nombre rol tarea instrucciones instruccion producto entregable paso nota criterio criterios '
+             'fecha hora enlace link ejemplo resultado resultados lectura importante idea clave recuerda pregunta '
+             'respuesta prompt tiempo lugar materiales recursos evaluacion puntaje valor total'.split())
+DANGLING = set('de del y e o u en la el los las a al que para con por un una su sus como'.split())
 DEF_VERBS = r'(?:es|son|se define como|se definen como|se entiende como|se entiende por|consiste en|consisten en|se refiere a|se refieren a|significa)'
 
 
@@ -43,19 +48,28 @@ def glossary(sections: list[tuple[str, str]], limit: int = 30) -> list[dict]:
     found: dict[str, dict] = {}
     all_text = _plain(' '.join(t for _, t in sections))
     for title, text in sections:
+        text = re.sub(r'(?<=[a-záéíóúñü,])\n(?=[a-záéíóúñü])', ' ', text)
         for line in sentences(text):
+            colon = False
             m = re.match(rf'^{ARTICLES}?([A-Za-zÁÉÍÓÚÑáéíóúñü][\wÁÉÍÓÚÑáéíóúñü /()-]{{2,48}}?)\s+{DEF_VERBS}\s+(.{{25,320}})$', line)
             if not m:
                 m = re.match(r'^([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñü /()-]{2,48}?)\s*[:–—]\s+(.{25,320})$', line)
+                colon = True
             if not m:
                 continue
             term = m.group(1).strip(' :-–()')
             if not _good_term(term):
                 continue
+            definition = m.group(2).strip()
+            last = _plain(re.sub(r'[.!;,]+$', '', definition)).split()[-1:]
+            if re.search(r'[\[\]|]', definition) or (last and last[0] in DANGLING):
+                continue
+            if colon and (_plain(term.split()[0]) in LABELS or len(term.split()) > 4
+                          or len(definition.split()) < 6 or re.search(r'[áéíó][a-zñ]*(lo|la|los|las|te|le|les)$', term.split()[0].lower())):
+                continue
             key = _plain(term)
             if key in found:
                 continue
-            definition = m.group(2).strip()
             definition = definition[0].upper() + definition[1:]
             found[key] = {'term': term[0].upper() + term[1:], 'definition': definition.rstrip('.') + '.',
                           'source': title, 'weight': all_text.count(key)}
