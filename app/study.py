@@ -106,7 +106,11 @@ def quiz(sections: list[tuple[str, str]], count: int = 6, seed: int | None = Non
         return []
     pool = []
     for title, text in sections:
+        # En PDF las líneas se cortan a mitad de frase: se unen antes de dividir en oraciones.
+        text = re.sub(r'(?<=[a-záéíóúñü,])\n(?=[a-záéíóúñü])', ' ', text)
         for s in sentences(text):
+            if not re.match(r'^[A-ZÁÉÍÓÚÑ¿¡]', s) or not s.endswith(('.', '!')):
+                continue
             if not 60 <= len(s) <= 240 or s.endswith('?') or s.count(':') > 1 or _looks_like_title(s):
                 continue
             for k in keys:
