@@ -67,7 +67,12 @@ def glossary(sections: list[tuple[str, str]], limit: int = 30) -> list[dict]:
 
 GENERIC = set('manera forma estudiante estudiantes docente docentes tiempo partir través traves cada otros otras '
               'mediante siempre entre puede pueden debe deben tienen tiene hacer sobre desde hasta mismo misma '
-              'utiliza utilizan permite permiten trabajo general proceso parte nivel ejemplo durante momento'.split())
+              'utiliza utilizan permite permiten trabajo general proceso parte nivel ejemplo durante momento '
+              'despues completa completo completar actividad actividades siguiente siguientes ademas tambien '
+              'importante diferentes diferente informacion realizar realiza unidad semana semanas clase clases '
+              'recursos recurso material materiales archivo archivos presentacion presentaciones descargar '
+              'entrega entregar fecha fechas apertura cierre docente tarea tareas taller talleres revisar '
+              'encuentra encuentran mientras aunque cuales nuestro nuestra nuestros nuestras vuestro'.split())
 
 
 def keywords(sections: list[tuple[str, str]], limit: int = 40) -> list[str]:
@@ -75,9 +80,18 @@ def keywords(sections: list[tuple[str, str]], limit: int = 40) -> list[str]:
     for _, text in sections:
         for w in re.findall(r'[A-Za-zÁÉÍÓÚÑáéíóúñü]{7,}', text):
             p = _plain(w)
-            if p not in STOP and p not in GENERIC:
+            if p not in STOP and p not in GENERIC and not p.endswith('mente'):
                 counts[w.lower()] += 1
     return [w for w, n in counts.most_common(limit * 2) if n >= 2][:limit]
+
+
+def _looks_like_title(sentence: str) -> bool:
+    """Títulos de unidad o diapositiva: casi todas las palabras con mayúscula o sin punto final ni verbo."""
+    words = [w for w in re.findall(r'[A-Za-zÁÉÍÓÚÑáéíóúñü]+', sentence) if len(w) > 3]
+    if not words:
+        return True
+    upper = sum(1 for w in words if w[0].isupper())
+    return upper / len(words) > 0.45 or sentence.isupper()
 
 
 def quiz(sections: list[tuple[str, str]], count: int = 6, seed: int | None = None) -> list[dict]:
@@ -93,7 +107,7 @@ def quiz(sections: list[tuple[str, str]], count: int = 6, seed: int | None = Non
     pool = []
     for title, text in sections:
         for s in sentences(text):
-            if not 60 <= len(s) <= 240 or s.endswith('?') or s.count(':') > 1:
+            if not 60 <= len(s) <= 240 or s.endswith('?') or s.count(':') > 1 or _looks_like_title(s):
                 continue
             for k in keys:
                 if re.search(rf'(?<![\wáéíóúñ]){re.escape(k)}(?![\wáéíóúñ])', s, flags=re.I):

@@ -218,6 +218,9 @@
     try { return decodeURIComponent(name); } catch (e) { return name; }
   }
 
+  function withTimeout(promise, ms) {
+    return Promise.race([promise, new Promise(function (resolve) { setTimeout(function () { resolve(''); }, ms); })]);
+  }
   function readOne(item) {
     var cached = cacheGet(item.link);
     if (cached !== null) return Promise.resolve(cached);
@@ -275,7 +278,7 @@
         if (seenLinks[item.link]) { done++; continue; }
         seenLinks[item.link] = 1;
         running++;
-        readOne(item).then(function (it) {
+        withTimeout(readOne(item), 60000).catch(function () { return ''; }).then(function (it) {
           return function (text) {
             running--; done++;
             if (text && text.length > 40) {
