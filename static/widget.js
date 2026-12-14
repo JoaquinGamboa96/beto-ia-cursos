@@ -167,7 +167,20 @@
     'box-shadow:0 18px 60px rgba(11,36,65,.30);opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;' +
     'transition:opacity .18s ease,transform .18s ease}' +
     '#beto-w-panel.beto-open{opacity:1;transform:none;pointer-events:auto}' +
-    '#beto-w-panel iframe{width:100%;height:100%;border:0;display:block}' +
+    '#beto-w-panel{display:flex;flex-direction:column;min-width:300px;min-height:320px}' +
+    '#beto-w-panel iframe{width:100%;flex:1;min-height:0;border:0;display:block}' +
+    '#beto-w-bar{display:flex;align-items:center;gap:6px;height:34px;flex:none;padding:0 6px 0 12px;background:#0b2540;color:#fff;' +
+    'cursor:move;user-select:none;touch-action:none;font:700 12px/1 Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif}' +
+    '#beto-w-bar span{flex:1;opacity:.85;letter-spacing:.3px}' +
+    '#beto-w-bar button{width:28px;height:26px;border:0;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;' +
+    'font:700 14px/1 system-ui,Arial,sans-serif;cursor:pointer}' +
+    '#beto-w-bar button:hover{background:rgba(255,255,255,.26)}' +
+    '#beto-w-grip{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;z-index:2;' +
+    'background:linear-gradient(135deg,transparent 50%,rgba(11,37,64,.35) 50%,rgba(11,37,64,.35) 60%,transparent 60%,transparent 70%,rgba(11,37,64,.35) 70%,rgba(11,37,64,.35) 80%,transparent 80%)}' +
+    '#beto-w-panel.beto-max{left:2vw!important;top:2vh!important;right:auto!important;bottom:auto!important;width:96vw!important;height:96vh!important;max-height:96vh!important;max-width:96vw!important}' +
+    '#beto-w-panel.beto-max #beto-w-grip{display:none}' +
+    '#beto-w-panel.beto-moving{transition:none}#beto-w-panel.beto-moving iframe{pointer-events:none}' +
+    '#beto-w-btn.beto-moving{transition:none;cursor:grabbing}' +
     '@media(max-width:520px){#beto-w-panel{right:12px;left:12px;width:auto;bottom:78px}#beto-w-btn{right:12px;bottom:14px}}';
   var style = document.createElement('style');
   style.textContent = css;
@@ -188,6 +201,130 @@
   label.textContent = texto;
   btn.appendChild(img);
   btn.appendChild(label);
+  btn.title = 'Clic para abrir. Arrastra para moverlo.';
+
+  // Barra superior: arrastrar, ampliar, minimizar. Esquina inferior derecha: cambiar tamaño.
+  var bar = document.createElement('div');
+  bar.id = 'beto-w-bar';
+  var barTitle = document.createElement('span');
+  barTitle.textContent = 'Beto · arrastra para mover';
+  function barButton(text, title) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    b.title = title;
+    b.setAttribute('aria-label', title);
+    return b;
+  }
+  var minBtn = barButton('–', 'Minimizar');
+  var maxBtn = barButton('⤢', 'Ampliar');
+  bar.append(barTitle, minBtn, maxBtn);
+  var grip = document.createElement('div');
+  grip.id = 'beto-w-grip';
+  grip.title = 'Arrastra para cambiar el tamaño';
+  panel.append(bar, grip);
+
+  function store(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* nada */ } }
+  function load(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+  function placeButton(pos) {
+    if (!pos) return;
+    var w = btn.offsetWidth || 180, h = btn.offsetHeight || 52;
+    btn.style.left = clamp(pos.left, 4, window.innerWidth - w - 4) + 'px';
+    btn.style.top = clamp(pos.top, 4, window.innerHeight - h - 4) + 'px';
+    btn.style.right = 'auto';
+    btn.style.bottom = 'auto';
+  }
+  function placePanel(g) {
+    if (!g) return;
+    var width = clamp(g.width, 300, window.innerWidth - 8), height = clamp(g.height, 320, window.innerHeight - 8);
+    panel.style.width = width + 'px';
+    panel.style.height = height + 'px';
+    panel.style.maxWidth = 'none';
+    panel.style.maxHeight = 'none';
+    panel.style.left = clamp(g.left, 4, window.innerWidth - width - 4) + 'px';
+    panel.style.top = clamp(g.top, 4, window.innerHeight - height - 4) + 'px';
+    panel.style.right = 'auto';
+    panel.style.bottom = 'auto';
+  }
+  // Sin posición guardada, el chat se abre junto a la burbuja, esté donde esté.
+  function panelNearButton() {
+    if (load('betoPanel') || !load('betoBoton')) return;
+    var r = btn.getBoundingClientRect();
+    var width = Math.min(400, window.innerWidth - 8);
+    var above = r.top - 14, below = window.innerHeight - r.bottom - 14;
+    var height = Math.min(600, Math.max(above, below));
+    var top = above >= below ? r.top - 10 - height : r.bottom + 10;
+    placePanel({ left: r.right - width, top: top, width: width, height: height });
+  }
+  function placeTip(tip) {
+    if (!load('betoBoton')) return;
+    var r = btn.getBoundingClientRect();
+    tip.style.right = 'auto';
+    tip.style.bottom = 'auto';
+    tip.style.left = clamp(r.right - 300, 4, window.innerWidth - 304) + 'px';
+    tip.style.top = (r.top > 140 ? r.top - 10 - tip.offsetHeight : r.bottom + 10) + 'px';
+  }
+
+  // Arrastre con mouse o dedo. onMove recibe cuánto se movió desde el inicio.
+  function draggable(handle, target, onStart, onMove, onEnd) {
+    handle.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || (e.target !== handle && e.target.tagName === 'BUTTON' && handle !== btn)) return;
+      var sx = e.clientX, sy = e.clientY, start = onStart(), moved = false;
+      function move(ev) {
+        var dx = ev.clientX - sx, dy = ev.clientY - sy;
+        if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+        if (!moved) { moved = true; target.classList.add('beto-moving'); try { handle.setPointerCapture(e.pointerId); } catch (er) { /* nada */ } }
+        ev.preventDefault();
+        onMove(start, dx, dy);
+      }
+      function up() {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        target.classList.remove('beto-moving');
+        if (moved) onEnd();
+        handle.betoDragged = moved;
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+  }
+  draggable(btn, btn, function () { return btn.getBoundingClientRect(); }, function (r, dx, dy) {
+    placeButton({ left: r.left + dx, top: r.top + dy });
+  }, function () {
+    var r = btn.getBoundingClientRect();
+    store('betoBoton', { left: r.left, top: r.top });
+    var t = document.getElementById('beto-w-tip');
+    if (t) placeTip(t);
+  });
+  draggable(bar, panel, function () { return panel.getBoundingClientRect(); }, function (r, dx, dy) {
+    if (panel.classList.contains('beto-max')) return;
+    placePanel({ left: r.left + dx, top: r.top + dy, width: r.width, height: r.height });
+  }, savePanel);
+  draggable(grip, panel, function () { return panel.getBoundingClientRect(); }, function (r, dx, dy) {
+    placePanel({ left: r.left, top: r.top, width: r.width + dx, height: r.height + dy });
+  }, savePanel);
+  function savePanel() {
+    if (panel.classList.contains('beto-max')) return;
+    var r = panel.getBoundingClientRect();
+    store('betoPanel', { left: r.left, top: r.top, width: r.width, height: r.height });
+  }
+  function toggleMax() {
+    var on = panel.classList.toggle('beto-max');
+    maxBtn.textContent = on ? '❐' : '⤢';
+    maxBtn.title = on ? 'Restaurar tamaño' : 'Ampliar';
+    maxBtn.setAttribute('aria-label', maxBtn.title);
+  }
+  maxBtn.addEventListener('click', toggleMax);
+  bar.addEventListener('dblclick', function (e) { if (e.target === bar || e.target === barTitle) toggleMax(); });
+  minBtn.addEventListener('click', function () { if (panel.classList.contains('beto-open')) btn.click(); });
+  window.addEventListener('resize', function () {
+    placeButton(load('betoBoton'));
+    if (load('betoPanel')) placePanel(load('betoPanel'));
+  });
 
   var context = null;
   var frame = null;
@@ -306,7 +443,9 @@
   }
 
   btn.addEventListener('click', function () {
+    if (btn.betoDragged) { btn.betoDragged = false; return; }  // Fue un arrastre, no un clic.
     if (auto) readResources();
+    if (!panel.classList.contains('beto-open')) panelNearButton();
     if (!frame) {
       frame = document.createElement('iframe');
       frame.src = auto ? origin + '/auto?vista=compacta' : origin + '/c/' + encodeURIComponent(curso) + '?vista=compacta';
@@ -420,12 +559,15 @@
     var prev = document.getElementById('beto-w-tip');
     if (prev) prev.remove();
     document.body.appendChild(tip);
+    placeTip(tip);
   }
 
 
   function start() {
     document.body.appendChild(panel);
     document.body.appendChild(btn);
+    placeButton(load('betoBoton'));
+    placePanel(load('betoPanel'));
     if (auto) {
       // Espera un momento a que Moodle termine de dibujar el curso.
       setTimeout(function () {
