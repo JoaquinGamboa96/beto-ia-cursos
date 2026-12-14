@@ -22,9 +22,12 @@ function timeLeft(iso) {
   return `${Math.floor(h / 24)} días`;
 }
 
+let isTeacher = false;
+let actsChecked = true;
+
 function pending() {
   const now = Date.now();
-  return activities.filter((a) => new Date(a.closes) > now);
+  return activities.filter((a) => !a.done && (!a.closes || new Date(a.closes) > now));
 }
 
 /* ---------- Leer en voz alta (voz del navegador, gratis) ---------- */
@@ -87,34 +90,75 @@ function linkEl(text, href, cls) {
   return a;
 }
 
-function showActivities(auto) {
-  const list = pending();
-  if (!list.length) {
-    if (!auto) addMessage(activities.length ? '¡Bien! No hay actividades abiertas o por abrir en este curso.' : 'Este curso no tiene actividades con fecha registradas en Beto.', 'assistant');
-    return;
-  }
+function activityRow(a, kind) {
   const now = Date.now();
-  const rows = list.map((a) => {
-    const row = document.createElement('div');
-    row.className = 'item';
-    const name = document.createElement('b');
-    name.textContent = a.name;
-    const info = document.createElement('small');
+  const row = document.createElement('div');
+  row.className = 'item';
+  const name = document.createElement('b');
+  name.textContent = a.name;
+  const info = document.createElement('small');
+  if (kind === 'done') {
+    info.textContent = 'Ya cumpliste ✓';
+    row.classList.add('done');
+  } else if (kind === 'late') {
+    info.textContent = `Cerró el ${fmt(a.closes)} y no encontré tu envío`;
+    row.classList.add('late');
+  } else if (!a.closes) {
+    info.textContent = 'Pendiente · sin fecha de cierre';
+    row.classList.add('open');
+  } else {
     const notYet = a.opens && new Date(a.opens) > now;
     const left = new Date(a.closes) - now;
     info.textContent = notYet
       ? `Abre el ${fmt(a.opens)} · cierra el ${fmt(a.closes)}`
       : `Abierta · cierra en ${timeLeft(a.closes)} (${fmt(a.closes)})`;
     row.classList.add(notYet ? 'soon' : left < 48 * 3600000 ? 'urgent' : 'open');
-    row.append(name, info);
-    if (a.link) row.appendChild(linkEl('Ir a la actividad ↗', a.link, 'go'));
-    return row;
-  });
+  }
+  row.append(name, info);
+  if (a.link && kind !== 'done') row.appendChild(linkEl('Ir a la actividad ↗', a.link, 'go'));
+  return row;
+}
+
+function groupTitle(text) {
+  const g = document.createElement('div');
+  g.className = 'group';
+  g.textContent = text;
+  return g;
+}
+
+function showActivities(auto) {
+  const now = Date.now();
+  const todo = pending();
+  const done = activities.filter((a) => a.done);
+  const late = activities.filter((a) => !a.done && a.closes && new Date(a.closes) <= now);
+  if (!todo.length && !done.length) {
+    if (!auto) addMessage(activities.length ? '¡Bien! No hay actividades abiertas o por abrir en este curso.' : 'No encontré tareas ni cuestionarios en este curso.', 'assistant');
+    return;
+  }
+  const rows = [];
+  if (todo.length) {
+    if (done.length || late.length) rows.push(groupTitle('Te falta'));
+    todo.forEach((a) => rows.push(activityRow(a, 'todo')));
+  }
+  if (late.length && !auto) {
+    rows.push(groupTitle('Ya cerraron'));
+    late.forEach((a) => rows.push(activityRow(a, 'late')));
+  }
+  if (done.length) {
+    rows.push(groupTitle(`Ya cumpliste (${done.length})`));
+    done.slice(0, auto ? 4 : 30).forEach((a) => rows.push(activityRow(a, 'done')));
+    if (auto && done.length > 4) rows.push(groupTitle(`… y ${done.length - 4} más`));
+  }
   const foot = document.createElement('small');
   foot.className = 'note';
-  foot.textContent = 'Recordatorio según las fechas del curso. Si ya la enviaste, ignora este aviso.';
+  foot.textContent = isTeacher
+    ? 'Estás viendo como docente: cada estudiante verá aquí lo que le falta según lo que haya enviado.'
+    : 'Beto revisa tus envíos cada vez que abres el curso.';
   rows.push(foot);
-  richMessage(`⏰ Tienes ${list.length} actividad${list.length > 1 ? 'es' : ''} pendiente${list.length > 1 ? 's' : ''}`, rows, 'alert');
+  const title = todo.length
+    ? `⏰ Tienes ${todo.length} actividad${todo.length > 1 ? 'es' : ''} pendiente${todo.length > 1 ? 's' : ''}`
+    : '✅ ¡Estás al día! No tienes nada pendiente por subir';
+  richMessage(title, rows, todo.length ? 'alert' : 'ok');
 }
 
 function showMaterials() {
@@ -201,6 +245,7 @@ function applyCourse(data) {
 
 function startAuto() {
   let greeted = false;
+  let actsShown = false;
   el('modeLabel').textContent = 'Leyendo el curso…';
   window.addEventListener('message', (e) => {
     if (e.source !== window.parent || !e.data) return;
@@ -212,13 +257,16 @@ function startAuto() {
       };
       try { courseOrigin = new URL(ctx.url).origin; } catch (err) { courseOrigin = ''; }
       glossaryCache = null;
-      const acts = (ctx.activities || []).filter((a) => !a.done);
+      const acts = Array.isArray(ctx.activities) ? ctx.activities : [];
+      isTeacher = !!ctx.teacher;
+      actsChecked = ctx.checked !== false;
       applyCourse({
         name: pageContext.course, mode: 'demo', activities: acts, materials: ctx.materials || [],
         notice: 'Beto lee el contenido y los archivos de este curso. Ante dudas, consulta a tu docente.',
         suggestions: ['📘 Resumen del curso', '📖 Glosario', '📝 Preguntas de repaso', '⏰ ¿Qué me falta?', '📂 Ver los materiales'],
       });
-      if (!greeted) { greeted = true; greet(); showActivities(true); }
+      if (!greeted) { greeted = true; greet(); }
+      if (actsChecked && !actsShown) { actsShown = true; showActivities(true); }
     } else if (e.data.type === 'beto-progreso') {
       const p = e.data;
       el('readStatus').hidden = false;

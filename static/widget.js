@@ -58,6 +58,9 @@
     return clean(copy.textContent).split('\n')[0];
   }
 
+  // Actividades que el estudiante debe entregar o rendir.
+  var TRACKED = /^(assign|quiz|workshop|lesson|h5pactivity|scorm|lti|feedback|choice|forum)$/;
+
   function isDone(li) {
     var id = (li.id || '').replace('module-', '');
     var idx = id && document.querySelector('[data-for="cm"][data-id="' + id + '"] [data-for="cm_completion"]');
@@ -117,10 +120,11 @@
         if (datesEl) line += (line ? ' — ' : '') + clean(datesEl.innerText || datesEl.textContent).replace(/\n/g, ' ');
         if (line) parts.push(line);
         if (body) parts.push(clean(body.innerText || body.textContent));
-        if (datesEl && name) {
-          var d = readDates(datesEl.innerText || datesEl.textContent);
-          if (d.closes) activities.push({ name: name.slice(0, 120), opens: d.opens ? d.opens.toISOString() : null,
-            closes: d.closes.toISOString(), link: link ? link.href : '', done: isDone(li), type: type });
+        var d = datesEl ? readDates(datesEl.innerText || datesEl.textContent) : {};
+        if (name && (d.closes || TRACKED.test(type))) {
+          activities.push({ name: name.slice(0, 120), opens: d.opens ? d.opens.toISOString() : null,
+            closes: d.closes ? d.closes.toISOString() : null, link: link ? link.href : '', done: isDone(li),
+            type: type, section: secName.slice(0, 120) });
         }
         if (link && /^(resource|folder|url|page)$/.test(type)) addMaterial(name, link.href, secName);
         li.querySelectorAll('a[href]').forEach(function (a) { addMaterial(a.textContent || name, a.href, secName); });
@@ -135,7 +139,9 @@
     var whole = root.innerText || root.textContent || '';
     var m;
     while ((m = faqRe.exec(whole)) && faq.length < 60) faq.push({ q: clean(m[1]), a: clean(m[2]) });
-    return { course: course.slice(0, 200), url: pageUrl, sections: sections.slice(0, 150),
+    var teacher = /\brole-(editingteacher|teacher|manager)|\bediting\b/.test(document.body.className) ||
+      !!document.querySelector('.editing, [data-action="toggle-edit-mode"]:checked, input.custom-control-input[name="setmode"]:checked');
+    return { course: course.slice(0, 200), url: pageUrl, teacher: teacher, checked: false, sections: sections.slice(0, 150),
       activities: activities.slice(0, 40), materials: materials.slice(0, 120), items: items.slice(0, 300), faq: faq };
   }
 
@@ -316,43 +322,86 @@
   function fmt(iso) {
     return new Date(iso).toLocaleString('es-EC', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
-  // Si el curso no tiene "finalización de actividad", se revisa la propia tarea o cuestionario
-  // con la sesión del estudiante para saber si ya la envió.
+  // Revisa cada tarea o cuestionario con la sesión del estudiante: fechas que el curso no muestra
+  // y si ya la envió. Lo ya cumplido se recuerda en este navegador para no volver a consultarlo.
+  function doneKey(link) { return 'betoHecho:' + link; }
+  function pageDone(doc, type) {
+    var text = (doc.querySelector('#region-main') || doc.body || {}).textContent || '';
+    if (doc.querySelector('.submissionstatussubmitted, table.quizattemptsummary, .quizattemptsummary')) return true;
+    if (type === 'assign' && /Enviado para calificar|Submitted for grading/i.test(text)) return true;
+    if (type === 'quiz' && /(Resumen de (sus|tus) intentos (previos|anteriores)|Summary of your previous attempts|Calificaci[oó]n final|Your final grade)/i.test(text)) return true;
+    var info = doc.querySelector('#region-main [data-region="completionrequirements"], #region-main [data-region="completion-info"], #region-main .automatic-completion-conditions');
+    if (info) {
+      var badges = info.querySelectorAll('.badge, [role="listitem"], button');
+      if (badges.length && Array.prototype.every.call(badges, function (b) { return /hecho|done|completad|finalizad/i.test(b.textContent) && !/por hacer|to do|sin hacer/i.test(b.textContent); })) return true;
+    }
+    return false;
+  }
   function checkSubmissions(acts) {
-    var now = Date.now();
-    var pending = (acts || []).filter(function (a) {
-      return !a.done && a.link && sameSite(a.link) && /^(assign|quiz)$/.test(a.type) && new Date(a.closes) > now;
-    }).slice(0, 10);
-    return Promise.all(pending.map(function (a) {
-      return withTimeout(fetch(a.link, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }), 8000)
+    var list = (acts || []).filter(function (a) {
+      if (a.done || !a.link || !sameSite(a.link)) return false;
+      try { if (localStorage.getItem(doneKey(a.link))) { a.done = true; return false; } } catch (e) { /* nada */ }
+      return true;
+    }).slice(0, 30);
+    var index = 0;
+    function worker() {
+      if (index >= list.length) return Promise.resolve();
+      var a = list[index++];
+      return withTimeout(fetch(a.link, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }), 9000)
         .catch(function () { return ''; })
         .then(function (html) {
           if (!html) return;
           var doc = new DOMParser().parseFromString(html, 'text/html');
-          if (a.type === 'assign' && doc.querySelector('.submissionstatussubmitted')) a.done = true;
-          if (a.type === 'quiz' && doc.querySelector('table.quizattemptsummary, .quizattemptsummary')) a.done = true;
-        });
-    }));
+          if (!a.closes) {
+            var dEl = doc.querySelector('[data-region="activity-dates"], .activity-dates');
+            var d = readDates(dEl ? (dEl.innerText || dEl.textContent) : '');
+            if (d.closes) a.closes = d.closes.toISOString();
+            if (d.opens && !a.opens) a.opens = d.opens.toISOString();
+          }
+          if (!context.teacher && pageDone(doc, a.type)) {
+            a.done = true;
+            try { localStorage.setItem(doneKey(a.link), '1'); } catch (e) { /* nada */ }
+          }
+        })
+        .then(worker);
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+      // Foros y otras actividades sin fecha ni entrega no se recuerdan.
+      context.activities = acts.filter(function (a) { return a.closes || a.done || /^(assign|quiz)$/.test(a.type); });
+      context.activities.sort(function (x, y) { return (x.closes ? Date.parse(x.closes) : 9e15) - (y.closes ? Date.parse(y.closes) : 9e15); });
+      context.checked = true;
+    });
   }
   function showReminders(acts) {
     var now = Date.now();
-    var list = (acts || []).filter(function (a) { return !a.done && new Date(a.closes) > now; });
-    if (!list.length) return;
+    acts = acts || [];
+    var list = acts.filter(function (a) { return !a.done && (!a.closes || new Date(a.closes) > now); });
+    var allDone = acts.length > 0 && !list.length && acts.some(function (a) { return a.done; });
+    if (!list.length && !allDone) return;
+    var old = document.getElementById('beto-w-badge');
+    if (old) old.remove();
     var badge = document.createElement('span');
     badge.id = 'beto-w-badge';
-    badge.textContent = String(list.length);
+    badge.textContent = list.length ? String(list.length) : '✓';
+    if (!list.length) badge.style.background = '#16a87e';
     btn.appendChild(badge);
-    var key = 'betoTip:' + (auto ? location.pathname + location.search : curso) + ':' + new Date().toDateString();
+    var key = 'betoTip:' + (auto ? location.pathname + location.search : curso) + ':' + new Date().toDateString() + ':' + list.length;
     try { if (sessionStorage.getItem(key)) return; } catch (e) { /* sin almacenamiento */ }
-    var first = list[0];
     var tip = document.createElement('div');
     tip.id = 'beto-w-tip';
     tip.setAttribute('role', 'status');
     var title = document.createElement('b');
-    title.textContent = '⏰ Tienes ' + list.length + (list.length > 1 ? ' actividades pendientes' : ' actividad pendiente');
     var text = document.createElement('span');
-    var opensLater = first.opens && new Date(first.opens) > now;
-    text.textContent = first.name + (opensLater ? ' abre el ' + fmt(first.opens) + ' y cierra el ' : ' cierra el ') + fmt(first.closes);
+    if (list.length) {
+      var first = list[0];
+      title.textContent = '⏰ Tienes ' + list.length + (list.length > 1 ? ' actividades pendientes' : ' actividad pendiente');
+      var opensLater = first.opens && new Date(first.opens) > now;
+      text.textContent = first.name + (!first.closes ? ' (sin fecha de cierre)' :
+        (opensLater ? ' abre el ' + fmt(first.opens) + ' y cierra el ' : ' cierra el ') + fmt(first.closes));
+    } else {
+      title.textContent = '✅ ¡Estás al día!';
+      text.textContent = 'Ya cumpliste todas las actividades. No tienes nada pendiente por subir.';
+    }
     var close = document.createElement('button');
     close.type = 'button';
     close.setAttribute('aria-label', 'Cerrar aviso');
@@ -366,8 +415,11 @@
     tip.addEventListener('click', function () { dismiss(); if (!panel.classList.contains('beto-open')) btn.click(); });
     btn.addEventListener('click', function () { if (tip.isConnected) dismiss(); });
     tip.append(title, text, close);
+    var prev = document.getElementById('beto-w-tip');
+    if (prev) prev.remove();
     document.body.appendChild(tip);
   }
+
 
   function start() {
     document.body.appendChild(panel);
