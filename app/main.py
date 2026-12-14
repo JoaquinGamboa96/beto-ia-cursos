@@ -146,8 +146,12 @@ async def security_headers(request: Request, call_next):
     )
     if not FRAME_ANCESTORS:
         result.headers['X-Frame-Options'] = 'DENY'
-    if request.url.path.startswith('/api/'):
+    path = request.url.path
+    if path.startswith('/api/'):
         result.headers['Cache-Control'] = 'no-store'
+    elif path.startswith('/c/') or path == '/enlaces' or path.endswith(('.js', '.css', '.html')):
+        # Siempre revalidar: así los cambios publicados llegan sin borrar la caché.
+        result.headers['Cache-Control'] = 'no-cache'
     return result
 
 
