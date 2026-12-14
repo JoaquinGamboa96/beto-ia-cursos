@@ -140,10 +140,9 @@
     var whole = root.innerText || root.textContent || '';
     var m;
     while ((m = faqRe.exec(whole)) && faq.length < 60) faq.push({ q: clean(m[1]), a: clean(m[2]) });
-    var teacher = /\brole-(editingteacher|teacher|manager)|\bediting\b/.test(document.body.className) ||
-      !!document.querySelector('.editing, [data-action="toggle-edit-mode"]:checked, input.custom-control-input[name="setmode"]:checked');
-    return { course: course.slice(0, 200), url: pageUrl, teacher: teacher, checked: false, sections: sections.slice(0, 150),
-      activities: activities.slice(0, 40), materials: materials.slice(0, 120), items: items.slice(0, 300), faq: faq };
+    // Solo quien puede editar el curso ve el botón «Modo de edición». Con «Cambiar rol a… Estudiante» desaparece.
+    var teacher = document.body.classList.contains('editing') ||
+      !!document.querySelector('.editmode-switch-form, input[name="setmode"], [data-action="toggle-edit-mode"]');
   }
 
   /* ---------- Interfaz: botón, panel y aviso ---------- */
