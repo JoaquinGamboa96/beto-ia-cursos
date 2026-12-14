@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 
+from app.study import Stats, glossary, match_faq, quiz
 from app.retrieval import SUPPORTED, Passage, document_parts, load_course, normalized_terms, retrieve, split_text
 
 BASE = Path(__file__).resolve().parent.parent
@@ -141,11 +142,20 @@ class PageSection(BaseModel):
     text: str = Field(default='', max_length=80000)
 
 
-class AskRequest(BaseModel):
-    """Pregunta del modo automático: el contenido viene de la página del curso donde está la burbuja."""
-    question: str = Field(min_length=4, max_length=500)
+class FaqItem(BaseModel):
+    q: str = Field(max_length=300)
+    a: str = Field(max_length=2000)
+
+
+class PageContent(BaseModel):
     course: str = Field(default='Curso', max_length=200)
     sections: list[PageSection] = Field(default_factory=list, max_length=250)
+
+
+class AskRequest(PageContent):
+    """Pregunta del modo automático: el contenido viene de la página del curso donde está la burbuja."""
+    question: str = Field(min_length=4, max_length=500)
+    faq: list[FaqItem] = Field(default_factory=list, max_length=60)
 
 
 @app.middleware('http')
@@ -164,7 +174,7 @@ async def security_headers(request: Request, call_next):
     path = request.url.path
     if path.startswith('/api/'):
         result.headers['Cache-Control'] = 'no-store'
-    elif path.startswith('/c/') or path in ('/enlaces', '/auto') or path.endswith(('.js', '.css', '.html')):
+    elif path.startswith('/c/') or path in ('/enlaces', '/auto', '/estadisticas') or path.endswith(('.js', '.css', '.html')):
         # Siempre revalidar: así los cambios publicados llegan sin borrar la caché.
         result.headers['Cache-Control'] = 'no-cache'
     return result
@@ -309,6 +319,12 @@ def reserve_ai_call() -> bool:
 async def chat(course: str, body: ChatRequest, request: Request):
     c = get_course(course)
     enforce_rate_limit(client_ip(request))
+    result = await _chat(course, c, body)
+    STATS.record(c['name'], body.question, bool(result['sources']))
+    return result
+
+
+async def _chat(course: str, c: dict, body: ChatRequest) -> dict:
     question = re.sub(r'\s+', ' ', body.question).strip()
     passages = retrieve(question, INDEX[course])
     sources = [{'source': p.source, 'location': p.location} for p in passages]
@@ -335,10 +351,22 @@ def passages_from_page(body: AskRequest) -> list[Passage]:
     return items
 
 
+STATS = Stats(Path(os.getenv('BETO_STATS_FILE', str(BASE / 'data' / 'estadisticas.json'))))
+
+
 @app.post('/api/ask')
 async def ask_page(body: AskRequest, request: Request):
     enforce_rate_limit(client_ip(request))
+    result = await _ask_page(body)
+    STATS.record(body.course, body.question, bool(result['sources']) or result.get('faq', False))
+    return result
+
+
+async def _ask_page(body: AskRequest) -> dict:
     question = re.sub(r'\s+', ' ', body.question).strip()
+    hit = match_faq(question, [(f.q, f.a) for f in body.faq])
+    if hit:
+        return {'answer': f'📌 Respuesta del docente\n\n{hit[1]}', 'sources': [], 'mode': 'faq', 'faq': True}
     found = retrieve(question, passages_from_page(body), limit=8)
     # Los archivos (compendios, guías, diapositivas) explican más que la portada del curso:
     # se priorizan si responden la pregunta.
@@ -483,3 +511,31 @@ async def extract_remote(body: RemoteFile, request: Request):
     name = (re.search(r'filename="?([^";]+)', disposition) or [None, 'archivo'])[1]
     text = await run_in_threadpool(extract_text, data, name)
     return {'text': text, 'chars': len(text)}
+
+
+def page_sections(body: PageContent) -> list[tuple[str, str]]:
+    return [(re.sub(r'^Archivo: ', '', sec.title).strip() or 'Curso', sec.text) for sec in body.sections]
+
+
+@app.post('/api/glossary')
+async def glossary_page(body: PageContent, request: Request):
+    """Glosario con las definiciones que trae el propio material del curso."""
+    enforce_rate_limit(client_ip(request))
+    return {'terms': await run_in_threadpool(glossary, page_sections(body))}
+
+
+@app.post('/api/quiz')
+async def quiz_page(body: PageContent, request: Request):
+    """Preguntas de repaso armadas con frases del material (sin IA)."""
+    enforce_rate_limit(client_ip(request))
+    return {'questions': await run_in_threadpool(quiz, page_sections(body))}
+
+
+@app.get('/api/stats')
+def stats_data():
+    return STATS.summary()
+
+
+@app.get('/estadisticas')
+def stats_page():
+    return FileResponse(STATIC / 'estadisticas.html')

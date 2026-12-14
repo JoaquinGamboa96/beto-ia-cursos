@@ -98,3 +98,25 @@ body.compact .top-actions .reset { padding:7px 8px; }
 .read-status { font-size:11px; color:#25556b; background:#eef6f9; border-radius:8px; padding:6px 10px; margin-bottom:8px; }
 .bubble.overview { background:#f1f6fa; }
 .card .item.overview, .overview .item { border-left-color:#146481; }
+/* Leer en voz alta, glosario, repaso y mapa */
+.bubble { position:relative; }
+.speak { position:absolute; top:6px; right:6px; border:0; background:#ffffffcc; border-radius:8px; font-size:13px; padding:2px 5px; cursor:pointer; opacity:.55; }
+.speak:hover, .speak:focus { opacity:1; }
+.message.assistant .bubble { padding-right:34px; }
+.card .item .src { font-size:10px; color:#8a97a6; }
+.card.glossary .item { border-left-color:#7a5cd6; }
+.card.map .item { border-left-color:#146481; }
+.card.quizcard .item { border-left-color:#16a87e; gap:6px; }
+.card .item .qtext { font-size:13px; color:#263b50; line-height:1.5; }
+.opts { display:flex; flex-wrap:wrap; gap:6px; }
+.opts button { border:1px solid #cfdde7; background:#f6fafc; color:#163f5c; border-radius:9px; padding:7px 10px; font-size:12px; cursor:pointer; }
+.opts button:hover:not(:disabled) { background:#e5f2f6; }
+.opts button:disabled { cursor:default; opacity:.75; }
+.opts button.ok { background:#dff5ea; border-color:#16a87e; color:#0d6b4f; opacity:1; font-weight:700; }
+.opts button.bad { background:#fde5e2; border-color:#e0482f; color:#a1281a; opacity:1; }
+.card .item .why { font-size:11px; color:#4d5f70; line-height:1.5; }
+.stats-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stats-cols h3{font-size:14px;margin:8px 0}
+.stats-cols ol{margin:0;padding-left:20px;font-size:14px}
+@media (max-width:640px){.stats-cols{grid-template-columns:1fr}}
+.stats-card .tags{display:flex;flex-wrap:wrap;gap:6px}

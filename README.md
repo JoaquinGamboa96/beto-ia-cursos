@@ -121,3 +121,18 @@ Sin `data-curso`, la burbuja lee la página de Moodle donde está pegada:
 - Archivos del curso (PDF con texto, Word .docx, PowerPoint .pptx, carpetas) usando la sesión del estudiante en Moodle, y documentos públicos de Google Drive/Docs/Slides. El texto se extrae en el servidor de Beto y se guarda en el navegador del estudiante por 3 días.
 
 No requiere carpetas en `knowledge/`. El modo con `data-curso` sigue funcionando para cursos con material cargado a mano.
+
+## 11. Funciones de estudio (gratis, sin IA de pago)
+
+- **📖 Glosario:** Beto arma un glosario con las frases del material del tipo «X es…», «X se define como…» o «X: …».
+- **📝 Preguntas de repaso:** preguntas de completar y de verdadero/falso hechas con frases reales del material, con la respuesta correcta y su fuente.
+- **🧭 Mapa del curso:** pregunta «¿Dónde está el taller?» y Beto te muestra la semana o sección y un enlace directo.
+- **🔊 Leer en voz alta:** cada respuesta tiene un botón 🔊 que usa la voz del navegador (en español).
+- **📌 Preguntas frecuentes del docente:** escribe en cualquier texto del curso (etiqueta, resumen de sección) líneas así:
+
+  ```
+  P: ¿Cuál es el horario de tutoría? R: Los martes de 18:00 a 19:00 por Zoom.
+  ```
+
+  Cuando un estudiante pregunte algo parecido, Beto responde primero con el texto del docente.
+- **📊 Estadísticas anónimas:** `/estadisticas` muestra por curso las preguntas más repetidas y los temas más consultados. No guarda nombres, correos, cédulas ni IP. En el plan gratuito de Render se reinician cuando el servidor se apaga o se vuelve a publicar.

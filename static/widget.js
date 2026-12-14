@@ -85,7 +85,8 @@
     var root = document.querySelector('#region-main .course-content') || document.querySelector('#region-main') || document.body;
     var titleEl = document.querySelector('.page-header-headings h1, #page-header h1, h1');
     var course = clean(titleEl ? titleEl.textContent : document.title) || document.title;
-    var sections = [], activities = [], materials = [], seen = {};
+    var sections = [], activities = [], materials = [], seen = {}, items = [], faq = [];
+    var pageUrl = window.location.href.split('#')[0];
 
     function addMaterial(title, href, group) {
       if (!href || seen[href] || !(/^https:\/\//.test(href) || sameSite(href))) return;
@@ -100,6 +101,8 @@
     Array.prototype.forEach.call(secEls, function (sec) {
       var nameEl = sec.querySelector('.sectionname, .course-section-header h3, h3');
       var secName = clean(nameEl ? nameEl.textContent : '') || course;
+      var secLink = sec.id ? pageUrl + '#' + sec.id : pageUrl;
+      if (sec !== root) items.push({ name: secName.slice(0, 160), kind: 'Sección', link: secLink, section: secName });
       var parts = [];
       var summary = sec.querySelector('.summarytext, .summary');
       if (summary) parts.push(clean(summary.innerText || summary.textContent));
@@ -109,6 +112,7 @@
         var link = li.querySelector('a.aalink, .activityname a, .activity-instance a');
         var datesEl = li.querySelector('[data-region="activity-dates"], .activity-dates');
         var body = li.querySelector('.activity-altcontent, .contentwithoutlink, .description, .no-overflow');
+        if (name && link) items.push({ name: name.slice(0, 160), kind: type || 'actividad', link: link.href, section: secName });
         var line = name ? '• ' + name : '';
         if (datesEl) line += (line ? ' — ' : '') + clean(datesEl.innerText || datesEl.textContent).replace(/\n/g, ' ');
         if (line) parts.push(line);
@@ -126,8 +130,13 @@
       var text = parts.filter(Boolean).join('\n\n');
       if (text) sections.push({ title: secName.slice(0, 200), text: text.slice(0, 20000) });
     });
-    return { course: course.slice(0, 200), url: window.location.href, sections: sections.slice(0, 150),
-      activities: activities.slice(0, 40), materials: materials.slice(0, 120) };
+    // Preguntas frecuentes del docente: cualquier texto del curso con pares «P: …» / «R: …».
+    var faqRe = /(?:^|\s)(?:P|Pregunta)\s*[:)]\s*([^\n]{4,300}?)\s+(?:R|Respuesta)\s*[:)]\s*([^\n]{2,2000}?)(?=\s(?:P|Pregunta)\s*[:)]|\n|$)/gi;
+    var whole = root.innerText || root.textContent || '';
+    var m;
+    while ((m = faqRe.exec(whole)) && faq.length < 60) faq.push({ q: clean(m[1]), a: clean(m[2]) });
+    return { course: course.slice(0, 200), url: pageUrl, sections: sections.slice(0, 150),
+      activities: activities.slice(0, 40), materials: materials.slice(0, 120), items: items.slice(0, 300), faq: faq };
   }
 
   /* ---------- Interfaz: botón, panel y aviso ---------- */
