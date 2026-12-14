@@ -51,7 +51,8 @@
   }
 
   function activityName(li) {
-    var n = li.querySelector('.instancename, .activityname, .activitytitle');
+    // En orden de preferencia: algunos temas envuelven el nombre en .activitytitle junto al ícono.
+    var n = li.querySelector('.instancename') || li.querySelector('.activityname') || li.querySelector('.activitytitle');
     if (!n) return '';
     var copy = n.cloneNode(true);
     copy.querySelectorAll('.accesshide, .sr-only, .visually-hidden').forEach(function (x) { x.remove(); });
