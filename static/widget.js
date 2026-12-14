@@ -120,7 +120,7 @@
         if (datesEl && name) {
           var d = readDates(datesEl.innerText || datesEl.textContent);
           if (d.closes) activities.push({ name: name.slice(0, 120), opens: d.opens ? d.opens.toISOString() : null,
-            closes: d.closes.toISOString(), link: link ? link.href : '', done: isDone(li) });
+            closes: d.closes.toISOString(), link: link ? link.href : '', done: isDone(li), type: type });
         }
         if (link && /^(resource|folder|url|page)$/.test(type)) addMaterial(name, link.href, secName);
         li.querySelectorAll('a[href]').forEach(function (a) { addMaterial(a.textContent || name, a.href, secName); });
@@ -316,6 +316,24 @@
   function fmt(iso) {
     return new Date(iso).toLocaleString('es-EC', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
+  // Si el curso no tiene "finalización de actividad", se revisa la propia tarea o cuestionario
+  // con la sesión del estudiante para saber si ya la envió.
+  function checkSubmissions(acts) {
+    var now = Date.now();
+    var pending = (acts || []).filter(function (a) {
+      return !a.done && a.link && sameSite(a.link) && /^(assign|quiz)$/.test(a.type) && new Date(a.closes) > now;
+    }).slice(0, 10);
+    return Promise.all(pending.map(function (a) {
+      return withTimeout(fetch(a.link, { credentials: 'include' }).then(function (r) { return r.ok ? r.text() : ''; }), 8000)
+        .catch(function () { return ''; })
+        .then(function (html) {
+          if (!html) return;
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          if (a.type === 'assign' && doc.querySelector('.submissionstatussubmitted')) a.done = true;
+          if (a.type === 'quiz' && doc.querySelector('table.quizattemptsummary, .quizattemptsummary')) a.done = true;
+        });
+    }));
+  }
   function showReminders(acts) {
     var now = Date.now();
     var list = (acts || []).filter(function (a) { return !a.done && new Date(a.closes) > now; });
@@ -358,8 +376,11 @@
       // Espera un momento a que Moodle termine de dibujar el curso.
       setTimeout(function () {
         try { context = readCourse(); } catch (e) { context = { course: document.title, sections: [], activities: [], materials: [] }; }
-        showReminders(context.activities);
         sendContext();
+        checkSubmissions(context.activities).then(function () {
+          showReminders(context.activities);
+          sendContext();
+        });
       }, 800);
     } else {
       fetch(origin + '/api/course/' + encodeURIComponent(curso), { cache: 'no-store' })
