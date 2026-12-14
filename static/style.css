@@ -27,7 +27,7 @@ body { margin:0; min-height:100vh; background:radial-gradient(circle at 0 0,#d6e
 .disclaimer { margin-top:auto; padding-top:30px; font-size:11px; color:#b3cfe1; line-height:1.65; }
 .chat { display:flex; flex-direction:column; min-width:0; }
 .chat-top { display:flex; align-items:center; padding:22px 26px; gap:11px; border-bottom:1px solid var(--line); }
-.avatar { display:grid; place-items:center; height:39px; width:39px; background:#dff3f4; color:#126b80; font-weight:900; border-radius:13px; }
+.avatar { object-fit:cover; display:grid; place-items:center; height:39px; width:39px; background:#dff3f4; color:#126b80; font-weight:900; border-radius:50%; }
 .chat-top strong { font-size:15px; display:block; }
 .chat-top small { display:block; font-size:12px; margin-top:3px; color:#7d8a9b; }
 .reset { margin-left:auto; white-space:nowrap; background:none; border:1px solid var(--line); padding:9px 11px; border-radius:10px; color:#68798c; cursor:pointer; }

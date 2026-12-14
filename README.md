@@ -78,3 +78,13 @@ Por defecto (`BETO_MODE=demo`) Beto muestra los fragmentos del material que resp
 python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+## 8. Burbuja flotante en la esquina ("Pregúntale a Beto")
+
+En `/enlaces` copia el código "Burbuja flotante". Se ve así:
+
+```html
+<script src="https://beto-ia-cursos.onrender.com/static/widget.js" data-curso="induccion-institucional" defer></script>
+```
+
+En Moodle: Activar edición → Añadir actividad o recurso → **Área de texto y medios** (Etiqueta) → en el editor pulsa `</>` (código HTML) → pega el código → Guardar. Aparece un botón "Pregúntale a Beto" en la esquina inferior derecha de la página del curso que abre el chat sin login. Moodle solo conserva el `<script>` si quien lo pega tiene permiso de contenido confiable (por ejemplo, un administrador); si desaparece al guardar, usa el enlace URL.

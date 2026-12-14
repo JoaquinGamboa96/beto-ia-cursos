@@ -168,6 +168,7 @@ def best_excerpt(p: Passage, question: str) -> str:
         second = ranked[1]
         if set(normalized_terms(second)) & terms:
             excerpt += '\n\n' + second
+    excerpt = re.sub(r'^#+\s*', '', excerpt, flags=re.M)  # Sin marcas de título Markdown
     return excerpt[:750] + ('…' if len(excerpt) > 750 else '')
 
 

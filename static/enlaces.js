@@ -41,8 +41,10 @@ async function load() {
       const open = document.createElement('a');
       open.href = url; open.target = '_blank'; open.rel = 'noopener'; open.textContent = 'Probar Beto en este curso ↗';
       const iframe = `<iframe src="${url}?vista=compacta" width="100%" height="650" style="border:0;border-radius:12px" title="Beto - ${c.name.replace(/"/g, '')}"></iframe>`;
+      const widget = `<script src="${window.location.origin}/static/widget.js" data-curso="${c.slug}" defer></script>`;
       card.append(title, meta,
-        copyRow('Enlace para pegar en el curso (recomendado)', url),
+        copyRow('Burbuja flotante "Pregúntale a Beto" en la esquina (pegar en una Etiqueta con el botón </>)', widget),
+        copyRow('Enlace para pegar en el curso', url),
         copyRow('Código para incrustar dentro de una página o etiqueta (opcional)', iframe),
         open);
       list.appendChild(card);
